@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Eris-Margeta/sustav-valter/internal/tools" 
 	"github.com/google/generative-ai-go/genai"
 	"google.golang.org/api/option"
 )
@@ -11,6 +12,8 @@ import (
 type GeminiProvider struct {
 	client    *genai.GenerativeModel
 	modelName string
+	// Dodajemo context i session za chat history (bitno za tool use)
+	ctx       context.Context
 }
 
 func NewGeminiProvider(apiKey, modelName string) (Provider, error) {
@@ -21,21 +24,25 @@ func NewGeminiProvider(apiKey, modelName string) (Provider, error) {
 	}
 
 	model := client.GenerativeModel(modelName)
-	model.SetTemperature(0.0) // Želimo preciznost, ne kreativnost
+	model.SetTemperature(0.0) // Hladna, birokratska preciznost
+
+	// KLJUČNO: Ovdje predajemo alate modelu
+	model.Tools = tools.GetGeminiTools()
 
 	return &GeminiProvider{
 		client:    model,
 		modelName: modelName,
+		ctx:       ctx,
 	}, nil
 }
 
-func (p *GeminiProvider) GenerateContent(prompt string, tools any) (*GenerateContentResponse, error) {
-	ctx := context.Background()
+func (p *GeminiProvider) GenerateContent(prompt string, toolsConfig any) (*GenerateContentResponse, error) {
+	// Za tool use moramo koristiti ChatSession, inače model nema kontekst
+	// da je funkcija izvršena u idućem koraku.
+	cs := p.client.StartChat()
 
-	// Ovdje ćemo kasnije dodati alate (tools)
-	// p.client.Tools = ...
-
-	resp, err := p.client.GenerateContent(ctx, genai.Text(prompt))
+	// Šaljemo poruku
+	resp, err := cs.SendMessage(p.ctx, genai.Text(prompt))
 	if err != nil {
 		return nil, err
 	}
@@ -51,6 +58,7 @@ func (p *GeminiProvider) GenerateContent(prompt string, tools any) (*GenerateCon
 			case genai.Text:
 				ourPart.Text = string(v)
 			case genai.FunctionCall:
+				// Prevodimo Google FunctionCall u našu strukturu
 				ourPart.FunctionCall = &FunctionCall{
 					Name: v.Name,
 					Args: v.Args,

@@ -1,197 +1,85 @@
 package tools
 
 import (
-	"bufio"
-	"bytes"
 	"fmt"
-	"io/fs"
-	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
-	"unicode/utf8"
+
+	"github.com/Eris-Margeta/sustav-valter/internal/dctx"
+	"github.com/Eris-Margeta/sustav-valter/internal/style"
 )
 
-// DefaultIgnoreList sadrži "Hardcoded" pravila koja se UVIJEK primjenjuju
-var DefaultIgnoreList = []string{
-	".git",
-	".DS_Store",
-	".idea",
-	".vscode",
-	"node_modules",
-	"vendor",
-	"dist",
-	"build",
-	"bin",
-	"valter", // Ignoriraj samu binarnu datoteku
-	"valter.exe",
-	"go.sum",
-	"komande.txt",
-	".valterignore", // Ne trebamo slati ni ignore file
-}
-
-// RunDctxAndGetContext skenira direktorij pametno, štedeći tokene
+// RunDctxAndGetContext koristi napredni dctx paket za skeniranje sustava.
+// Pamti stanje u 00_SUSTAV/CACHE kako bi uštedio tokene ako nema promjena.
 func RunDctxAndGetContext(rootPath string) (string, string, bool, error) {
-	var treeBuilder strings.Builder
-	var contentBuilder strings.Builder
+	style.SystemLog("DCTX", "Pokrećem vizualno skeniranje sektora...")
 
-	treeBuilder.WriteString("<DIRECTORY_TREE>\n")
-
-	// Učitaj dodatna pravila iz .valterignore
-	// Ova pravila se DODAJU na DefaultIgnoreList
-	customRules := loadIgnoreRules(rootPath)
-
-	err := filepath.WalkDir(rootPath, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		relPath, _ := filepath.Rel(rootPath, path)
-		if relPath == "." {
-			return nil
-		}
-
-		// 1. Provjera Ignore pravila (Hardcoded + Custom)
-		if shouldIgnore(relPath, d.Name(), customRules) {
-			if d.IsDir() {
-				return filepath.SkipDir // Preskoči cijeli direktorij
-			}
-			return nil // Preskoči datoteku
-		}
-
-		info, err := d.Info()
-		if err != nil {
-			return nil
-		}
-
-		// 2. Izgradnja Stabla
-		if d.IsDir() {
-			treeBuilder.WriteString(fmt.Sprintf("[D] %s\n", relPath))
-		} else {
-			// Provjera je li binarna datoteka
-			isBin, _ := isBinaryFile(path)
-
-			// Oznaka u stablu
-			binaryTag := ""
-			if isBin {
-				binaryTag = " (BINARY)"
-			}
-			treeBuilder.WriteString(fmt.Sprintf("[F] %s (SIZE: %d)%s\n", relPath, info.Size(), binaryTag))
-
-			// 3. Dodavanje Sadržaja (Samo ako nije binarno i nije preveliko)
-			if !isBin {
-				// Limitiramo veličinu pojedinog fajla na 50KB da ne zagušimo kontekst
-				if info.Size() < 50000 {
-					content, err := os.ReadFile(path)
-					if err == nil {
-						contentBuilder.WriteString(fmt.Sprintf("\n<FILE_CONTENT PATH=\"%s\">\n", relPath))
-						contentBuilder.WriteString(string(content))
-						contentBuilder.WriteString(fmt.Sprintf("\n</FILE_CONTENT>\n"))
-					}
-				} else {
-					contentBuilder.WriteString(fmt.Sprintf("\n<FILE_CONTENT PATH=\"%s\">\n[SKIPPED - FILE TOO LARGE]\n</FILE_CONTENT>\n", relPath))
-				}
-			}
-		}
-		return nil
-	})
-
-	treeBuilder.WriteString("</DIRECTORY_TREE>\n")
-
-	// Spajamo stablo i sadržaj
-	fullOutput := treeBuilder.String() + contentBuilder.String()
-
-	// Generiramo verziju
-	version := fmt.Sprintf("V-%d", time.Now().Unix())
-
-	return fullOutput, version, false, err
-}
-
-// shouldIgnore provjerava nalazi li se fajl na BILO KOJOJ listi
-func shouldIgnore(relPath string, name string, customRules []string) bool {
-	// 1. Provjera Default liste (Apsolutni zakon)
-	for _, pattern := range DefaultIgnoreList {
-		// Provjeravamo točno ime ili ako putanja počinje s tim (za foldere)
-		if name == pattern || strings.HasPrefix(relPath, pattern+string(os.PathSeparator)) || relPath == pattern {
-			return true
-		}
-	}
-
-	// 2. Provjera Custom pravila iz .valterignore
-	for _, rule := range customRules {
-		// Čistimo pravilo od slashova na kraju
-		cleanRule := strings.TrimSuffix(rule, "/")
-		
-		if name == cleanRule || strings.HasPrefix(relPath, cleanRule) {
-			return true
-		}
-		// Podrška za wildcard * (jednostavna)
-		if strings.Contains(cleanRule, "*") {
-			if matched, _ := filepath.Match(cleanRule, name); matched {
-				return true
-			}
-		}
-	}
-
-	return false
-}
-
-// loadIgnoreRules pokušava učitati .valterignore
-func loadIgnoreRules(rootPath string) []string {
-	var rules []string
-
-	path := filepath.Join(rootPath, ".valterignore")
-	content, err := os.ReadFile(path)
-	if err == nil {
-		scanner := bufio.NewScanner(bytes.NewReader(content))
-		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if line != "" && !strings.HasPrefix(line, "#") {
-				rules = append(rules, line)
-			}
-		}
-	}
-	return rules
-}
-
-// isBinaryFile detektira je li fajl binaran čitajući prvih 512 bajta
-func isBinaryFile(path string) (bool, error) {
-	ext := strings.ToLower(filepath.Ext(path))
-	switch ext {
-	case ".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".tar", ".gz", ".7z", ".exe", ".bin", ".o", ".ico", ".dll", ".so":
-		return true, nil
-	}
-
-	f, err := os.Open(path)
+	result, err := dctx.Run(rootPath)
 	if err != nil {
-		return false, err
-	}
-	defer f.Close()
-
-	buffer := make([]byte, 512)
-	n, err := f.Read(buffer)
-	if err != nil && n == 0 {
-		return false, nil
+		return "", "", false, fmt.Errorf("greška u modulu vida (dctx): %w", err)
 	}
 
-	for i := 0; i < n; i++ {
-		if buffer[i] == 0 {
-			return true, nil
-		}
+	// Ako se ništa nije promijenilo od zadnjeg puta, vraćamo "cached" signal
+	if !result.HasChanged {
+		style.SystemLog("DCTX", fmt.Sprintf("Stanje nepromijenjeno (%s). Štedim resurse.", result.Version))
+		// Vraćamo placeholder poruku umjesto punog sadržaja
+		msg := fmt.Sprintf("(Sustav Valter: Stanje datotečnog sustava je nepromijenjeno od verzije %s. Koristi prethodno učitano znanje.)", result.Version)
+		return msg, result.Version, true, nil
 	}
 
-	contentType := http.DetectContentType(buffer[:n])
+	style.SystemLog("DCTX", fmt.Sprintf("Detektirana promjena. Nova verzija: %s", result.Version))
+	return result.Content, result.Version, false, nil
+}
 
-	if strings.Contains(contentType, "octet-stream") {
-		return !utf8.Valid(buffer[:n]), nil
+// WriteFile zapisuje sadržaj u datoteku. Ako direktorij ne postoji, kreira ga.
+// Ovo je glavna metoda kojom Valter stvara dokumente, izvještaje i kod.
+func WriteFile(path string, content string) (string, error) {
+	// Sigurnosna provjera: Ne dopusti pisanje izvan root-a (jednostavna zaštita)
+	if strings.Contains(path, "..") {
+		return "", fmt.Errorf("sigurnosni protokol: zabranjeno korištenje '..' u putanji")
 	}
 
-	if strings.HasPrefix(contentType, "image/") ||
-		strings.HasPrefix(contentType, "audio/") ||
-		strings.HasPrefix(contentType, "video/") {
-		return true, nil
+	// Kreiraj direktorij ako ne postoji
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", fmt.Errorf("greška pri kreiranju direktorija: %v", err)
 	}
 
-	return false, nil
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		return "", fmt.Errorf("greška pri zapisu: %v", err)
+	}
+
+	style.SystemLog("IO", fmt.Sprintf("Zapisan spis: %s (%d bajtova)", path, len(content)))
+	return fmt.Sprintf("Uspješno kreiran dokument: %s", path), nil
+}
+
+// RunShellCommand izvršava bash naredbu.
+// Koristi se za sistemske operacije, git, provjeru statusa servisa itd.
+func RunShellCommand(command string) (string, error) {
+	style.SystemLog("SHELL", fmt.Sprintf("Izvršavam nalog: %s", command))
+
+	// Koristimo 'bash -c' za izvršavanje
+	cmd := exec.Command("bash", "-c", command)
+
+	// Hvatamo output
+	output, err := cmd.CombinedOutput()
+	result := string(output)
+
+	if err != nil {
+		// Vraćamo output čak i ako je greška, da AI vidi što je pošlo po zlu (stderr)
+		return fmt.Sprintf("Greška pri izvršavanju: %v\nOutput:\n%s", err, result), nil
+	}
+
+	// Skrati output ako je predug da ne zagušimo kontekst
+	if len(result) > 4000 {
+		result = result[:4000] + "\n... [OUTPUT SKRAĆEN RAD UŠTEDE RESURSA] ..."
+	}
+
+	if strings.TrimSpace(result) == "" {
+		result = "[Komanda izvršena uspješno, nema ispisa]"
+	}
+
+	return result, nil
 }

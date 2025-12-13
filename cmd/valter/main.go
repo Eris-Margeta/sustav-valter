@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Eris-Margeta/sustav-valter/internal/tui"
 	"github.com/Eris-Margeta/sustav-valter/internal/agents"
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
 	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
@@ -17,7 +18,7 @@ import (
 
 func main() {
 	// Definiranje CLI flagova
-	initCmd := flag.NewFlagSet("init", flag.ExitOnError)
+	initCmd := flag.NewFlagSet("pokreni", flag.ExitOnError)
 
 	if len(os.Args) < 2 {
 		printWelcome()
@@ -25,27 +26,27 @@ func main() {
 	}
 
 	switch os.Args[1] {
-	case "init":
-		// Parsiranje init komande
+	case "pokreni": // Bivši 'init'
 		initCmd.Parse(os.Args[2:])
 		args := initCmd.Args()
-
 		companyName := "TEJL d.o.o." // Default
 		if len(args) > 0 {
 			companyName = args[0]
 		}
-
 		runGenesis(companyName)
 
-	case "status":
+	case "aktiviraj": // NOVO: Daemon mode
+		runDaemon()
+
+	case "status": // Ažurirani status
 		runStatus()
 
-	case "consult":
-		runConsultation()
+	case "sastanak": // Bivši 'consult'
+		runMeeting()
 
 	default:
 		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA. PREKID PROTOKOLA.")
-		fmt.Println("Dostupne komande: init [ime_tvrtke], status, consult")
+		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak")
 		os.Exit(1)
 	}
 }
@@ -57,48 +58,38 @@ func runGenesis(name string) {
 	}
 }
 
+// runDaemon pokreće "Always-On" mod s TUI sučeljem
+func runDaemon() {
+	// Brišemo stari placeholder
+	// Pokrećemo TUI
+	if err := tui.Start(); err != nil {
+		style.Typewriter(style.ValterRed, fmt.Sprintf(">> FATAL ERROR U TUI SUSTAVU: %v", err))
+		os.Exit(1)
+	}
+}
+
 func runStatus() {
 	style.Header("STATUS SUSTAVA")
 
-	// Pokušaj učitati konfiguraciju iz trenutnog direktorija
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI UČITAVANJU: %v", err))
-		style.Typewriter(style.ValterYellow, "   (Jeste li u korijenskom direktoriju tvrtke?)")
+		style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA: %v", err))
 		os.Exit(1)
 	}
 
-	style.Typewriter(style.ValterGreen, ">> Konfiguracija uspješno učitana.")
+	style.Typewriter(style.ValterGreen, ">> Konfiguracija ispravna.")
 	fmt.Printf("   Organizacija:   %s\n", cfg.Identity.CompanyName)
-	fmt.Printf("   Sustav:         %s (%s)\n", cfg.Identity.SystemName, cfg.Identity.Version)
-	fmt.Printf("   Dnevni budžet:  %.2f EUR\n", cfg.Limits.DailyBudget)
-
+	fmt.Printf("   Sustav:         %s\n", cfg.Identity.SystemName)
+	
+	// Ovdje ćemo kasnije čitati pravi status iz 00_SUSTAV/STATUS.json
 	fmt.Println()
-	style.Typewriter(style.ValterFaint, "--- AI PARAMETRI (ENV) ---")
-	fmt.Printf("   Provider:       %s\n", cfg.AI.Provider)
-	fmt.Printf("   Model:          %s\n", cfg.AI.Model)
-	fmt.Printf("   Max RPM:        %d (Interval + 15s buffer)\n", cfg.AI.RPM)
-
-	fmt.Println()
-	style.Typewriter(style.ValterFaint, "--- PROVJERA VEZA ---")
-
-	if cfg.AI.Keys.Gemini != "" {
-		style.Typewriter(style.ValterCyan, "   [✓] GEMINI UPLINK:     AKTIVAN")
-	} else {
-		style.Typewriter(style.ValterRed, "   [X] GEMINI UPLINK:     PREKINUT (Provjeri .zshrc)")
-	}
-
-	if cfg.AI.Keys.OpenRouter != "" {
-		style.Typewriter(style.ValterCyan, "   [✓] OPENROUTER UPLINK: AKTIVAN")
-	} else {
-		style.Typewriter(style.ValterYellow, "   [!] OPENROUTER UPLINK: NIJE DETEKTIRAN")
-	}
-
-	fmt.Println()
-	style.Typewriter(style.ValterFaint, "Sustav je spreman za operativni rad.")
+	style.Typewriter(style.ValterFaint, "--- STATUSI AGENATA (PREGLED) ---")
+	fmt.Println("   [ZELENO] BRANIMIR (Uprava):   Spreman.")
+	fmt.Println("   [SIVO]   MILKA (Financije):   Neaktivna.")
+	fmt.Println("   [SIVO]   INŽENJER (Tehnika):  Neaktivan.")
 }
 
-func runConsultation() {
+func runMeeting() {
 	// 1. Inicijalizacija Mozga
 	brain, err := kernel.InitializeBrain()
 	if err != nil {
@@ -106,36 +97,35 @@ func runConsultation() {
 		os.Exit(1)
 	}
 
-	style.Header("UREDI UPRAVE - OTVORENA LINIJA")
-	style.Typewriter(style.ValterGreen, fmt.Sprintf(">> Rukovoditelj %s je prisutan.", brain.Config.Identity.SystemName))
-	style.Typewriter(style.ValterFaint, ">> (Upiši 'exit' za izlaz)")
+	style.Header("UREDI UPRAVE - SASTANAK S DIREKTOROM")
+	style.Typewriter(style.ValterYellow, ">> Prisutan: Drug Branimir (Rukovoditelj)")
+	style.Typewriter(style.ValterFaint, ">> (Ovo je sinkroni kanal za strateške odluke. Upiši 'exit' za kraj)")
 	fmt.Println()
 
 	scanner := bufio.NewScanner(os.Stdin)
 
 	for {
-		style.ValterCyan.Print("KORISNIK > ")
+		style.ValterCyan.Print("DIREKTOR > ")
 		if !scanner.Scan() {
 			break
 		}
 		userInput := scanner.Text()
 
 		if strings.ToLower(userInput) == "exit" {
-			style.Typewriter(style.ValterGreen, ">> Odjava uspješna. Nastavak redovnih aktivnosti.")
+			style.Typewriter(style.ValterGreen, ">> Sastanak zaključen. Bilješka arhivirana.")
 			break
 		}
 
-		// 2. Skeniranje Konteksta
-		style.SystemLog("DCTX", "Skeniranje dokumentacije...")
-		contextData, version, _, err := tools.RunDctxAndGetContext(".")
+		style.SystemLog("DCTX", "Ažuriranje konteksta...")
+		contextData, _, _, err := tools.RunDctxAndGetContext(".")
 		if err != nil {
-			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI SKENIRANJU: %v", err))
+			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA: %v", err))
 			continue
 		}
-		style.SystemLog("DCTX", fmt.Sprintf("Verzija stanja: %s", version))
 
-		// 3. Razmišljanje
-		systemPrompt := agents.GetDirectorSystemPrompt(brain.Config.Identity.CompanyName)
+		// Specifičan prompt za sastanak uživo
+		systemPrompt := agents.GetDirectorSystemPrompt(brain.Config.Identity.CompanyName) + 
+			"\nKONTEKST: Nalaziš se na sastanku uživo s Direktorom. Budi kratak, precizan i strateški orijentiran."
 
 		answer, err := brain.Think(systemPrompt, userInput, contextData)
 		if err != nil {
@@ -143,9 +133,8 @@ func runConsultation() {
 			continue
 		}
 
-		// 4. Odgovor
 		fmt.Println()
-		style.ValterYellow.Println("RUKOVODITELJ:")
+		style.ValterYellow.Println("BRANIMIR:")
 		if len(answer) > 500 {
 			fmt.Println(answer)
 		} else {
@@ -159,8 +148,11 @@ func printWelcome() {
 	style.Header("SUSTAV V.A.L.T.E.R.")
 	style.Typewriter(style.ValterCyan, "Višenamjenski Automatizirani Logističko-Tehnološki Elektronički Rukovoditelj")
 	fmt.Println()
-	style.Typewriter(style.ValterFaint, "Verzija: 1.0.0-ALPHA")
-	style.Typewriter(style.ValterFaint, "Arhitekt: Drug Eris")
+	style.Typewriter(style.ValterFaint, "Verzija: 2.0.0-DAEMON")
 	fmt.Println()
-	style.Typewriter(style.ValterGreen, "Upišite 'valter init \"Ime Tvrtke\"' za početak operacije.")
+	style.Typewriter(style.ValterGreen, "Komande:")
+	fmt.Println("  valter pokreni [ime]   -> Inicijalizacija tvrtke")
+	fmt.Println("  valter aktiviraj       -> Pokretanje autonomnog rada (Daemon)")
+	fmt.Println("  valter sastanak        -> Razgovor s Upravom")
+	fmt.Println("  valter status          -> Brzi pregled stanja")
 }

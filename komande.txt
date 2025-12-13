@@ -1,3 +1,11 @@
-go build -o valter ./cmd/valter
+./install.sh: 
+(
+---go build -o valter ./cmd/valter
 
-./valter
+---./valter
+)
+
+
+go mod tidy
+
+go build

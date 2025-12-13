@@ -1,17 +1,20 @@
 package genesis
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
 )
 
 // FolderStructure definira hijerarhiju direktorija koju Valter gradi
 var FolderStructure = []string{
-	"00_SUSTAV/MEMORIJA",
+	"00_SUSTAV/CACHE",  // Za dctx stanje
 	"00_SUSTAV/LOGOVI",
+	"00_SUSTAV/AGENTI", // Privatni prostori agenata
 	"01_UPRAVA/STRATEGIJA",
 	"01_UPRAVA/ODLUKE",
 	"02_FINANCIJE/ULAZNI_RACUNI",
@@ -26,6 +29,7 @@ var FolderStructure = []string{
 	"04_TEHNIKA/WEB_SRC",
 	"04_TEHNIKA/ANALITIKA",
 	"04_TEHNIKA/TASK_LISTE",
+	"05_LJUDI", // Sektor za ljudske zaposlenike
 	"98_PROTOKOL/ZA_ODOBRENJE",
 	"98_PROTOKOL/INTERNI_NALOZI",
 	"99_ZNANJE/HR_ZAKONI",
@@ -56,10 +60,9 @@ vendor/
 go.sum
 go.work
 
-# --- Logs & Temp ---
+# --- Valter Internals ---
+00_SUSTAV/CACHE/
 *.log
-tmp/
-temp/
 `
 
 // DefaultFiles definira datoteke koje se moraju stvoriti s defaultnim sadržajem
@@ -78,6 +81,22 @@ NAPOMENA ZA AI: Koristi isključivo ove parametre za izračune.`,
 // InitializeSystem pokreće proces stvaranja svijeta
 func InitializeSystem(companyName string) error {
 	style.Header("POKRETANJE PROTOKOLA 'GENESIS'")
+
+	// PROVJERA POSTOJANJA
+	if _, err := os.Stat("00_SUSTAV/CONFIG.yaml"); err == nil {
+		style.Typewriter(style.ValterYellow, ">> UPOZORENJE: Detektiran postojeći sustav!")
+		style.Typewriter(style.ValterRed, ">> Ponovna inicijalizacija može pregaziti konfiguracijske datoteke.")
+		fmt.Print(">> Jeste li sigurni da želite nastaviti? (da/ne): ")
+		
+		scanner := bufio.NewScanner(os.Stdin)
+		if scanner.Scan() {
+			response := strings.ToLower(strings.TrimSpace(scanner.Text()))
+			if response != "da" {
+				return fmt.Errorf("prekid inicijalizacije od strane korisnika")
+			}
+		}
+	}
+
 	style.Typewriter(style.ValterGreen, ">> Provjera integriteta sektora...")
 
 	// 1. Kreiranje direktorija
@@ -99,15 +118,17 @@ func InitializeSystem(companyName string) error {
 	configContent := fmt.Sprintf(`identity:
   company_name: "%s"
   system_name: "VALTER"
-  version: "1.0.0-INIT"
+  version: "2.0.0-DAEMON"
 
 limits:
   daily_budget: 5.0
 `, companyName)
 
-	if err := createIfNotExists("00_SUSTAV/CONFIG.yaml", configContent); err != nil {
-		return err
+	// Config uvijek pregazimo ako je korisnik rekao DA
+	if err := os.WriteFile("00_SUSTAV/CONFIG.yaml", []byte(configContent), 0644); err != nil {
+		return fmt.Errorf("greška pri zapisu CONFIG.yaml: %w", err)
 	}
+	style.SystemLog("WRITE", "Konfiguracija zapisana: 00_SUSTAV/CONFIG.yaml")
 
 	style.Typewriter(style.ValterCyan, "\n>> SUSTAV USPJEŠNO INICIJALIZIRAN.")
 	style.Typewriter(style.ValterCyan, ">> SMRT FAŠIZMU, SLOBODA NARODU.")
@@ -121,7 +142,7 @@ func createIfNotExists(path string, content string) error {
 		return err
 	}
 
-	// Ako postoji, ne diraj
+	// Ako postoji, ne diraj (osim configa kojeg rješavamo posebno)
 	if _, err := os.Stat(path); err == nil {
 		style.SystemLog("SKIP", fmt.Sprintf("Datoteka postoji: %s", path))
 		return nil

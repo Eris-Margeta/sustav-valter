@@ -32,8 +32,39 @@ var FolderStructure = []string{
 	"99_ZNANJE/PROCEDURE",
 }
 
+// DefaultValterIgnore sadrži pravila za ignoriranje datoteka
+const DefaultValterIgnore = `# VALTER IGNORE LISTA
+# Datoteke i mape koje sustav ne šalje u AI kontekst radi štednje tokena.
+
+# --- Sistemsko ---
+.git
+.DS_Store
+.vscode
+.idea
+.env
+
+# --- Build & Binaries ---
+valter
+valter.exe
+bin/
+build/
+dist/
+node_modules/
+vendor/
+
+# --- Go Specific ---
+go.sum
+go.work
+
+# --- Logs & Temp ---
+*.log
+tmp/
+temp/
+`
+
 // DefaultFiles definira datoteke koje se moraju stvoriti s defaultnim sadržajem
 var DefaultFiles = map[string]string{
+	".valterignore":               DefaultValterIgnore,
 	"01_UPRAVA/DNEVNI_BRIFING.md": "# DNEVNI IZVJEŠTAJ RUKOVODITELJA\nStatus: Čekanje inicijalizacije...",
 	"04_TEHNIKA/DNS_CONFIG.txt":   "# EVIDENCIJA DNS ZAPISA\n# Format: DOMENA | TYPE | VALUE | TTL",
 	"99_ZNANJE/HR_ZAKONI/FISKALNI_PARAMETRI.md": `# FISKALNI PARAMETRI REPUBLIKE HRVATSKE (2025)
@@ -48,7 +79,7 @@ NAPOMENA ZA AI: Koristi isključivo ove parametre za izračune.`,
 func InitializeSystem(companyName string) error {
 	style.Header("POKRETANJE PROTOKOLA 'GENESIS'")
 	style.Typewriter(style.ValterGreen, ">> Provjera integriteta sektora...")
-	
+
 	// 1. Kreiranje direktorija
 	for _, folder := range FolderStructure {
 		if err := os.MkdirAll(folder, 0755); err != nil {
@@ -71,17 +102,16 @@ func InitializeSystem(companyName string) error {
   version: "1.0.0-INIT"
 
 limits:
-  rpm: 10
   daily_budget: 5.0
 `, companyName)
-	
+
 	if err := createIfNotExists("00_SUSTAV/CONFIG.yaml", configContent); err != nil {
 		return err
 	}
 
 	style.Typewriter(style.ValterCyan, "\n>> SUSTAV USPJEŠNO INICIJALIZIRAN.")
 	style.Typewriter(style.ValterCyan, ">> SMRT FAŠIZMU, SLOBODA NARODU.")
-	
+
 	return nil
 }
 
@@ -90,7 +120,7 @@ func createIfNotExists(path string, content string) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	
+
 	// Ako postoji, ne diraj
 	if _, err := os.Stat(path); err == nil {
 		style.SystemLog("SKIP", fmt.Sprintf("Datoteka postoji: %s", path))

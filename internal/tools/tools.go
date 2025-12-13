@@ -1,77 +1,197 @@
 package tools
 
 import (
+	"bufio"
+	"bytes"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-// GetContextSnapshot skenira trenutni direktorij i vraća tekstualni prikaz
-// Ovo je "Poor man's dctx" - pojednostavljena verzija za početak
+// DefaultIgnoreList sadrži "Hardcoded" pravila koja se UVIJEK primjenjuju
+var DefaultIgnoreList = []string{
+	".git",
+	".DS_Store",
+	".idea",
+	".vscode",
+	"node_modules",
+	"vendor",
+	"dist",
+	"build",
+	"bin",
+	"valter", // Ignoriraj samu binarnu datoteku
+	"valter.exe",
+	"go.sum",
+	"komande.txt",
+	".valterignore", // Ne trebamo slati ni ignore file
+}
+
+// RunDctxAndGetContext skenira direktorij pametno, štedeći tokene
 func RunDctxAndGetContext(rootPath string) (string, string, bool, error) {
-	var sb strings.Builder
-	
-	sb.WriteString("<DIRECTORY_TREE>\n")
-	
-	fileContentBuilder := strings.Builder{}
+	var treeBuilder strings.Builder
+	var contentBuilder strings.Builder
+
+	treeBuilder.WriteString("<DIRECTORY_TREE>\n")
+
+	// Učitaj dodatna pravila iz .valterignore
+	// Ova pravila se DODAJU na DefaultIgnoreList
+	customRules := loadIgnoreRules(rootPath)
 
 	err := filepath.WalkDir(rootPath, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		// Ignoriraj skrivene datoteke (osim .gitignore) i binarni valter
-		if d.Name() == ".git" || d.Name() == "valter" || d.Name() == ".DS_Store" {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-
-		// Relativna putanja
 		relPath, _ := filepath.Rel(rootPath, path)
 		if relPath == "." {
 			return nil
 		}
 
-		info, _ := d.Info()
-		
+		// 1. Provjera Ignore pravila (Hardcoded + Custom)
+		if shouldIgnore(relPath, d.Name(), customRules) {
+			if d.IsDir() {
+				return filepath.SkipDir // Preskoči cijeli direktorij
+			}
+			return nil // Preskoči datoteku
+		}
+
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+
+		// 2. Izgradnja Stabla
 		if d.IsDir() {
-			sb.WriteString(fmt.Sprintf("[D] %s\n", relPath))
+			treeBuilder.WriteString(fmt.Sprintf("[D] %s\n", relPath))
 		} else {
-			sb.WriteString(fmt.Sprintf("[F] %s (SIZE: %d)\n", relPath, info.Size()))
-			
-			// Dodaj sadržaj samo za tekstualne datoteke i ako nisu prevelike
-			if !isBinary(d.Name()) && info.Size() < 20000 {
-				content, err := os.ReadFile(path)
-				if err == nil {
-					fileContentBuilder.WriteString(fmt.Sprintf("\n<FILE_CONTENT PATH=\"%s\">\n", relPath))
-					fileContentBuilder.WriteString(string(content))
-					fileContentBuilder.WriteString(fmt.Sprintf("\n</FILE_CONTENT>\n"))
+			// Provjera je li binarna datoteka
+			isBin, _ := isBinaryFile(path)
+
+			// Oznaka u stablu
+			binaryTag := ""
+			if isBin {
+				binaryTag = " (BINARY)"
+			}
+			treeBuilder.WriteString(fmt.Sprintf("[F] %s (SIZE: %d)%s\n", relPath, info.Size(), binaryTag))
+
+			// 3. Dodavanje Sadržaja (Samo ako nije binarno i nije preveliko)
+			if !isBin {
+				// Limitiramo veličinu pojedinog fajla na 50KB da ne zagušimo kontekst
+				if info.Size() < 50000 {
+					content, err := os.ReadFile(path)
+					if err == nil {
+						contentBuilder.WriteString(fmt.Sprintf("\n<FILE_CONTENT PATH=\"%s\">\n", relPath))
+						contentBuilder.WriteString(string(content))
+						contentBuilder.WriteString(fmt.Sprintf("\n</FILE_CONTENT>\n"))
+					}
+				} else {
+					contentBuilder.WriteString(fmt.Sprintf("\n<FILE_CONTENT PATH=\"%s\">\n[SKIPPED - FILE TOO LARGE]\n</FILE_CONTENT>\n", relPath))
 				}
 			}
 		}
 		return nil
 	})
 
-	sb.WriteString("</DIRECTORY_TREE>\n")
-	sb.WriteString(fileContentBuilder.String())
+	treeBuilder.WriteString("</DIRECTORY_TREE>\n")
 
-	// Generiraj jednostavnu verziju na temelju vremena (za sada)
+	// Spajamo stablo i sadržaj
+	fullOutput := treeBuilder.String() + contentBuilder.String()
+
+	// Generiramo verziju
 	version := fmt.Sprintf("V-%d", time.Now().Unix())
 
-	return sb.String(), version, false, err
+	return fullOutput, version, false, err
 }
 
-// Jednostavna provjera ekstenzije
-func isBinary(filename string) bool {
-	ext := strings.ToLower(filepath.Ext(filename))
-	switch ext {
-	case ".png", ".jpg", ".jpeg", ".pdf", ".zip", ".exe", ".bin":
-		return true
+// shouldIgnore provjerava nalazi li se fajl na BILO KOJOJ listi
+func shouldIgnore(relPath string, name string, customRules []string) bool {
+	// 1. Provjera Default liste (Apsolutni zakon)
+	for _, pattern := range DefaultIgnoreList {
+		// Provjeravamo točno ime ili ako putanja počinje s tim (za foldere)
+		if name == pattern || strings.HasPrefix(relPath, pattern+string(os.PathSeparator)) || relPath == pattern {
+			return true
+		}
 	}
+
+	// 2. Provjera Custom pravila iz .valterignore
+	for _, rule := range customRules {
+		// Čistimo pravilo od slashova na kraju
+		cleanRule := strings.TrimSuffix(rule, "/")
+		
+		if name == cleanRule || strings.HasPrefix(relPath, cleanRule) {
+			return true
+		}
+		// Podrška za wildcard * (jednostavna)
+		if strings.Contains(cleanRule, "*") {
+			if matched, _ := filepath.Match(cleanRule, name); matched {
+				return true
+			}
+		}
+	}
+
 	return false
+}
+
+// loadIgnoreRules pokušava učitati .valterignore
+func loadIgnoreRules(rootPath string) []string {
+	var rules []string
+
+	path := filepath.Join(rootPath, ".valterignore")
+	content, err := os.ReadFile(path)
+	if err == nil {
+		scanner := bufio.NewScanner(bytes.NewReader(content))
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if line != "" && !strings.HasPrefix(line, "#") {
+				rules = append(rules, line)
+			}
+		}
+	}
+	return rules
+}
+
+// isBinaryFile detektira je li fajl binaran čitajući prvih 512 bajta
+func isBinaryFile(path string) (bool, error) {
+	ext := strings.ToLower(filepath.Ext(path))
+	switch ext {
+	case ".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".tar", ".gz", ".7z", ".exe", ".bin", ".o", ".ico", ".dll", ".so":
+		return true, nil
+	}
+
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+
+	buffer := make([]byte, 512)
+	n, err := f.Read(buffer)
+	if err != nil && n == 0 {
+		return false, nil
+	}
+
+	for i := 0; i < n; i++ {
+		if buffer[i] == 0 {
+			return true, nil
+		}
+	}
+
+	contentType := http.DetectContentType(buffer[:n])
+
+	if strings.Contains(contentType, "octet-stream") {
+		return !utf8.Valid(buffer[:n]), nil
+	}
+
+	if strings.HasPrefix(contentType, "image/") ||
+		strings.HasPrefix(contentType, "audio/") ||
+		strings.HasPrefix(contentType, "video/") {
+		return true, nil
+	}
+
+	return false, nil
 }

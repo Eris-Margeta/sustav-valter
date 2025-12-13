@@ -9,6 +9,21 @@ Format se temelji na principima [Keep a Changelog](https://keepachangelog.com/en
 
 ---
 
+## [1.1.0-BETA] - 13.12.2025.
+
+### 🏭 USVOJENO / NOVI POGONI
+*   **Napredni Optički Sustav (DCTX):** Izvršena kompletna transplantacija modula za vid iz projekta Eris-Code. Sustav sada pamti stanje datoteka (`state.gob`) u sektoru `00_SUSTAV/CACHE`.
+    *   *Učinak:* Drastična ušteda tokena. Ako se kod nije mijenjao, Valter ne čita ponovno cijeli projekt već koristi "sjećanje".
+*   **Izvršni Udovi (Tools):** Implementirane funkcije `write_file` (pisanje dokumenata) i `run_shell_command` (rad u terminalu) unutar paketa `internal/tools`. Valter sada može fizički djelovati na okolinu.
+*   **Kognitivna Petlja (ReAct):** `Brain` modul je nadograđen iz jednostavnog "Chat" modela u petlju *Razmišljanje -> Akcija -> Rezultat*. Valter sada može izvršiti niz radnji (npr. provjeri mapu -> kreiraj fajl -> potvrdi) u jednom upitu.
+*   **Institut "Kolegij" (Sub-Agent):** Implementiran alat `sazovi_kolegij` (`RunMeeting`). Omogućuje Rukovoditelju da delegira složene probleme (npr. debugging, istraživanje) sub-agentu koji vrti vlastitu petlju dok ne nađe rješenje.
+
+### 🔧 MODIFIKACIJE / REVIZIJE
+*   **Centralna Banka Tokena (Limiter):** Optimiziran sigurnosni buffer sa 15s na 2s radi fluidnijeg rada u lokalnom razvoju, zadržavajući zaštitu od `429` grešaka.
+*   **Registracija Alata:** Kreiran `internal/tools/registry.go` koji birokratski ispravno prijavljuje naše Go funkcije AI Provideru (Gemini) kako bi ih ovaj mogao pozivati.
+
+---
+
 ## [1.0.0-ALPHA] - 13.12.2025.
 
 ### 🏭 USVOJENO / NOVI POGONI
@@ -38,4 +53,4 @@ Format se temelji na principima [Keep a Changelog](https://keepachangelog.com/en
 ---
 
 **NAPOMENA ARHIVARA:**
-*Starije verzije nisu evidentirane u digitalnom obliku.*
+*Sve izmjene su provedene sukladno VIZIJI I STRATEGIJI (KLASA: 000-01/25-MASTER).*

@@ -1,0 +1,122 @@
+# Go
+# Binaries for programs and plugins
+*.exe
+*.dll
+*.so
+*.dylib
+*.rpm
+*.deb
+*.apk
+*.ipa
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go modules command
+go.mod
+go.sum
+
+# Go build cache
+.cache/go-build
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Managed by `go mod vendor`
+vendor/
+
+# Dependencies of tests in go.mod
+!**/go.mod
+!**/go.sum
+
+# Common build output
+/bin/
+/pkg/
+
+# Compiled binaries
+*.o
+*.a
+
+# External libraries that might be downloaded
+glide.lock
+vendor/
+Godeps/
+gopkg.in/
+
+# Mac Specific
+# General
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Icon must go to the bin/ folder.
+Icon?
+
+# Thumbnails
+._*
+
+# Files that might appear in the root of a volume
+.VolumeIcon.icns
+.com.apple.timemachine.donotbackup
+
+# Directories that might appear on external disks
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# Xcode
+# Build products
+build/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.pbxlop
+!default.pbxlop
+*.xcappdata
+!default.xcappdata
+*.xcscheme
+!default.xcscheme
+*.xcworkspace
+!default.xcworkspace
+
+# Objective-C/Swift specific build products
+*.gcno
+*.dSYM/
+*.memgraph
+*.profraw
+*.profdata
+*.coverage
+
+# Carthage
+Carthage/Build
+
+# CocoaPods
+Pods/
+!Podfile
+!Podfile.lock
+!Manifest.lock
+
+# AppCode
+.idea/
+
+# Other
+# Editor/IDE specific files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+
+# Log files
+*.log
+
+# Environment variables
+.env
+.env.*
+
+# Temporary files
+*~
+*.tmp

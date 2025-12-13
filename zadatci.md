@@ -1,60 +1,79 @@
 # STRATEŠKI PLAN RAZVOJA SUSTAVA V.A.L.T.E.R.
 **Dokument:** Operativni Plan (Zadaci)
-**Status:** Aktivno (Prijelaz u Fazu 2)
-**Prioritet:** Sektor Financije
+**Status:** Aktivno (Prijelaz u Fazu 2 - Transformacija)
+**Izvorni Dokument:** ELABORAT-NADOGRADNJA.md (Verzija 4.0)
 
 ---
 
 ## ✅ FAZA 1: TRANSPLANTACIJA TEHNOLOŠKE OSNOVE (GOTOVO)
-*Status: Uspješno implementirano.*
+*Status: Sustav posjeduje oči, ruke i osnovnu kogniciju.*
 
-- [x] **1.1. Integracija Modula za Vid (`internal/dctx`):**
-    - [x] Implementiran `dctx` paket s pamćenjem stanja (`state.gob`) u `00_SUSTAV/CACHE`.
-    - [x] Povezan s `tools.RunDctxAndGetContext`.
-
-- [x] **1.2. Implementacija Izvršnih Alata (Ruke):**
-    - [x] Implementiran `write_file`.
-    - [x] Implementiran `run_shell_command`.
-
-- [x] **1.3. Kognitivna Matrica (Brain Logic):**
-    - [x] Implementirana `ReAct` petlju u `Brain`.
-    - [x] Implementiran `RunMeeting` (Sub-Agent za složene zadatke).
-    - [x] Alati registrirani u `registry.go`.
+- [x] **1.1. Modul za Vid (`internal/dctx`):** Implementiran i povezan.
+- [x] **1.2. Izvršni Alati (`internal/tools`):** `write_file` i `run_shell_command` aktivni.
+- [x] **1.3. Kognitivna Matrica:** `ReAct` petlja i `sazovi_kolegij` (Sub-Agent) implementirani.
 
 ---
 
-## 🧠 FAZA 2: USPOSTAVA SEKTORA I AGENATA (U TIJEKU)
-*Cilj: Implementirati domensku logiku. Valter mora postati stručnjak, a ne samo generalist.*
+## 🏗️ FAZA 2: ARHITEKTURA SUSTAVA (DAEMON & TUI)
+*Cilj: Transformacija iz "One-Off" alata u "Always-On" entitet.*
 
-- [ ] **2.1. Sektor FINANCIJE (Agent: Drugarica Milka):**
-    - [ ] Kreirati paket `internal/finance` s hard-kodiranim poreznim stopama za RH (2025).
-    - [ ] Implementirati alat `calculate_salary_hr` koji prima Bruto iznos i vraća detaljan izračun.
-    - [ ] Kreirati `internal/agents/accountant.go` (Persona: Stroga, precizna).
-    - [ ] Omogućiti Milki da kreira `ISPLATNA_LISTA.txt` na temelju izračuna.
+- [ ] **2.1. Redefinicija Komandi (`cmd/valter/main.go`):**
+    - [ ] **`valter pokreni`** (bivši `init`): Implementirati upozorenje prije prepisivanja konfiguracije.
+    - [ ] **`valter sastanak`** (bivši `consult`): Implementirati sinkroni chat s Branimirom za strateške odluke.
+    - [ ] **`valter status`**: Implementirati detaljni ispis (Uptime, stanje svakog agenta).
+    - [ ] **`valter aktiviraj`**: Glavna komanda koja pokreće Daemon proces.
 
-- [ ] **2.2. Sektor UPRAVA (Agent: Drug Branimir):**
-    - [ ] Kreirati `internal/agents/evaluator.go`.
-    - [ ] Branimir mora znati delegirati zadatke Milki (ostavljanjem naloga u `98_PROTOKOL`).
+- [ ] **2.2. Vizualna Kontrolna Ploča (Dashboard):**
+    - [ ] Implementirati TUI koristeći `bubbletea` biblioteku.
+    - [ ] **Dizajn:** Grid prikaz agenata (kućice).
+    - [ ] **Logika boja:**
+        - 🟩 Zeleno (Mirovanje)
+        - 🟨 Žuto (Komunikacija)
+        - 🟦 Plavo (Rad)
+        - 🟥 Crveno (Greška)
+    - [ ] **Log Panel:** Prikaz zadnjih sistemskih logova.
 
-- [ ] **2.3. Sektor KOMUNIKACIJA (Agent: Referent):**
-    - [ ] Implementirati praćenje `KLIJENTI.yaml`.
-
----
-
-## ⏰ FAZA 3: BIORITAM I AUTONOMIJA
-*Cilj: Pretvaranje Valtera iz "CLI alata" u "Sistemski Servis" (Daemon).*
-
-- [ ] **3.1. Scheduler (Vremenska Osa):**
-    - [ ] Implementirati `valter daemon` mod rada.
-    - [ ] Budilica i Cron poslovi.
-
-- [ ] **3.2. Interna Komunikacija (Queue):**
-    - [ ] Asinkrona komunikacija među agentima putem datoteka.
+- [ ] **2.3. Centralni Bioritam (The Loop):**
+    - [ ] Implementirati `Ticker` u Daemonu (otkucaji srca sustava).
+    - [ ] Implementirati `Request Queue` (Red čekanja) za AI zahtjeve (poštivanje RPM limita).
 
 ---
 
-## 🛡️ FAZA 4: SIGURNOST I PROTOKOL (Likvidatura)
-- [ ] **4.1. Protokol Odobrenja:**
-    - [ ] Implementirati `.pending` -> `.approved` mehanizam.
+## 📡 FAZA 3: KOMUNIKACIJSKI PROTOKOL (H-A-H)
+*Cilj: Implementacija asinkrone komunikacije putem datoteka.*
+
+- [ ] **3.1. Infrastruktura Kanala:**
+    - [ ] Ažurirati `Genesis` da kreira `05_LJUDI` i `00_SUSTAV/AGENTI`.
+    - [ ] Implementirati formatiranje poruka (Zaglavlje, Sadržaj, Odgovor).
+
+- [ ] **3.2. Logika Detekcije (Reader):**
+    - [ ] Implementirati parser koji prepoznaje odgovor **samo ako** iza `ERIS:` slijede >2 znaka (non-whitespace).
+    - [ ] Implementirati "Pravilo šutnje" (nema spama ako nema odgovora).
+
+- [ ] **3.3. Arhiviranje i Održavanje:**
+    - [ ] Implementirati "Noćnu smjenu" (04:00).
+    - [ ] Logika za prebacivanje u `ARHIVA/MJESEC_GODINA.md`.
+    - [ ] Logika za dodavanje arhive u `.valterignore`.
 
 ---
+
+## 🧠 FAZA 4: AUTONOMIJA I KADROVSKA
+*Cilj: Sustav koji sam raste i uči.*
+
+- [ ] **4.1. Protokol Zapošljavanja:**
+    - [ ] Implementirati naredbu "Zaposli X" (preko Sastanka).
+    - [ ] Implementirati **Vremensku odgodu**:
+        - Ljudi: 6 sati (unos podataka).
+        - Agenti: 12 sati (6h setup + 6h edukacija).
+
+- [ ] **4.2. Dosjei i Memorija:**
+    - [ ] Definirati `DOSJE.yaml` strukturu (stablo znanja).
+    - [ ] Implementirati kondenzaciju znanja iz razgovora u `MEMORIJA_DUGOROCNA.md`.
+
+- [ ] **4.3. Samostalno Učenje:**
+    - [ ] Omogućiti agentima da pišu vlastite skripte u `ALATI` folder.
+
+---
+
+**NAPOMENA GLAVNOG ARHITEKTA:**
+Trenutni prioritet je **FAZA 2**. Bez Daemona i TUI-ja nemamo "tijelo" u kojem će živjeti komunikacijski protokol.

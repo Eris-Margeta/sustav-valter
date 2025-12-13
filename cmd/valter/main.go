@@ -26,12 +26,15 @@ func main() {
 
 	switch os.Args[1] {
 	case "init":
+		// Parsiranje init komande
 		initCmd.Parse(os.Args[2:])
 		args := initCmd.Args()
-		companyName := "TEJL d.o.o."
+
+		companyName := "TEJL d.o.o." // Default
 		if len(args) > 0 {
 			companyName = args[0]
 		}
+
 		runGenesis(companyName)
 
 	case "status":
@@ -42,7 +45,7 @@ func main() {
 
 	default:
 		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA. PREKID PROTOKOLA.")
-		fmt.Println("Dostupne komande: init, status, consult")
+		fmt.Println("Dostupne komande: init [ime_tvrtke], status, consult")
 		os.Exit(1)
 	}
 }
@@ -57,6 +60,7 @@ func runGenesis(name string) {
 func runStatus() {
 	style.Header("STATUS SUSTAVA")
 
+	// Pokušaj učitati konfiguraciju iz trenutnog direktorija
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI UČITAVANJU: %v", err))
@@ -67,15 +71,31 @@ func runStatus() {
 	style.Typewriter(style.ValterGreen, ">> Konfiguracija uspješno učitana.")
 	fmt.Printf("   Organizacija:   %s\n", cfg.Identity.CompanyName)
 	fmt.Printf("   Sustav:         %s (%s)\n", cfg.Identity.SystemName, cfg.Identity.Version)
+	fmt.Printf("   Dnevni budžet:  %.2f EUR\n", cfg.Limits.DailyBudget)
+
+	fmt.Println()
+	style.Typewriter(style.ValterFaint, "--- AI PARAMETRI (ENV) ---")
+	fmt.Printf("   Provider:       %s\n", cfg.AI.Provider)
+	fmt.Printf("   Model:          %s\n", cfg.AI.Model)
+	fmt.Printf("   Max RPM:        %d (Interval + 15s buffer)\n", cfg.AI.RPM)
 
 	fmt.Println()
 	style.Typewriter(style.ValterFaint, "--- PROVJERA VEZA ---")
 
-	if cfg.APIKeys.Gemini != "" {
+	if cfg.AI.Keys.Gemini != "" {
 		style.Typewriter(style.ValterCyan, "   [✓] GEMINI UPLINK:     AKTIVAN")
 	} else {
-		style.Typewriter(style.ValterRed, "   [X] GEMINI UPLINK:     PREKINUT")
+		style.Typewriter(style.ValterRed, "   [X] GEMINI UPLINK:     PREKINUT (Provjeri .zshrc)")
 	}
+
+	if cfg.AI.Keys.OpenRouter != "" {
+		style.Typewriter(style.ValterCyan, "   [✓] OPENROUTER UPLINK: AKTIVAN")
+	} else {
+		style.Typewriter(style.ValterYellow, "   [!] OPENROUTER UPLINK: NIJE DETEKTIRAN")
+	}
+
+	fmt.Println()
+	style.Typewriter(style.ValterFaint, "Sustav je spreman za operativni rad.")
 }
 
 func runConsultation() {
@@ -107,15 +127,16 @@ func runConsultation() {
 
 		// 2. Skeniranje Konteksta
 		style.SystemLog("DCTX", "Skeniranje dokumentacije...")
-		contextData, _, _, err := tools.RunDctxAndGetContext(".")
+		contextData, version, _, err := tools.RunDctxAndGetContext(".")
 		if err != nil {
 			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI SKENIRANJU: %v", err))
 			continue
 		}
+		style.SystemLog("DCTX", fmt.Sprintf("Verzija stanja: %s", version))
 
 		// 3. Razmišljanje
 		systemPrompt := agents.GetDirectorSystemPrompt(brain.Config.Identity.CompanyName)
-		
+
 		answer, err := brain.Think(systemPrompt, userInput, contextData)
 		if err != nil {
 			style.Typewriter(style.ValterRed, fmt.Sprintf(">> SISTEMSKA GREŠKA: %v", err))

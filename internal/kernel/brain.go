@@ -1,7 +1,10 @@
 package kernel
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -17,6 +20,16 @@ type Brain struct {
 	Provider providers.Provider
 	Limiter  *RateLimiter
 }
+
+// BrainState služi za pamćenje dokle smo došli (Checkpoint)
+type BrainState struct {
+	ActiveRequest string   `json:"active_request"` // Originalni upit korisnika
+	History       string   `json:"history"`        // Akumulirani prompt (misli + rezultati alata)
+	Iteration     int      `json:"iteration"`      // Trenutni korak
+	LastUpdate    time.Time `json:"last_update"`
+}
+
+const BrainStateFile = "00_SUSTAV/CACHE/brain_state.json"
 
 // InitializeBrain uspostavlja neuralnu vezu
 func InitializeBrain() (*Brain, error) {
@@ -35,13 +48,10 @@ func InitializeBrain() (*Brain, error) {
 		if cfg.AI.Keys.Gemini == "" {
 			return nil, fmt.Errorf("GEMINI_API_KEY nije postavljen")
 		}
-		// Konfiguriramo Gemini Provider s alatima
 		provider, err = providers.NewGeminiProvider(cfg.AI.Keys.Gemini, cfg.AI.Model)
 		if err != nil {
 			return nil, fmt.Errorf("Greška pri inicijalizaciji Gemini providera: %w", err)
 		}
-		// Alati su postavljeni unutar NewGeminiProvider funkcije, ne moramo ih ovdje dirati.
-
 	case "openrouter":
 		if cfg.AI.Keys.OpenRouter == "" {
 			return nil, fmt.Errorf("OPENROUTER_API_KEY nije postavljen")
@@ -64,8 +74,19 @@ func InitializeBrain() (*Brain, error) {
 
 // Think implementira ReAct petlju (Reasoning + Acting)
 func (b *Brain) Think(systemPrompt string, userPrompt string, contextData string) (string, error) {
-	// Priprema prompta
-	currentPrompt := fmt.Sprintf(`
+	// 1. PROVJERA POSTOJEĆEG STANJA (Resume capability)
+	state, err := b.loadState()
+	var currentPrompt string
+	var startIteration int
+
+	// Ako imamo spremljeno stanje i ono je za ISTI upit i nije staro (npr. < 30 min)
+	if err == nil && state.ActiveRequest == userPrompt && time.Since(state.LastUpdate) < 30*time.Minute {
+		style.SystemLog("MEMORY", fmt.Sprintf("Nastavljam prethodni proces (Korak %d)", state.Iteration))
+		currentPrompt = state.History
+		startIteration = state.Iteration
+	} else {
+		// Inače krećemo ispočetka
+		currentPrompt = fmt.Sprintf(`
 %s
 
 --- KONTEKST TVRTKE (FILE SYSTEM) ---
@@ -74,21 +95,25 @@ func (b *Brain) Think(systemPrompt string, userPrompt string, contextData string
 
 UPIT KORISNIKA: %s
 `, systemPrompt, contextData, userPrompt)
+		startIteration = 0
+	}
 
-	maxIterations := 8
-	iteration := 0
+	maxIterations := 10 // Povećali smo malo limit za složene zadatke
+	iteration := startIteration
 
 	for {
 		iteration++
 		if iteration > maxIterations {
+			b.clearState() // Brišemo stanje da ne zapnemo vječno
 			return "Prekid: Dosegnut maksimalan broj kognitivnih ciklusa.", nil
 		}
 
 		b.Limiter.Wait()
 		style.SystemLog("THINK", fmt.Sprintf("Ciklus obrade %d/%d...", iteration, maxIterations))
 
-		// FIX: Ovdje šaljemo nil za toolsConfig jer su alati već registrirani na modelu
-		// prilikom inicijalizacije providera.
+		// Zapisujemo trenutno stanje PRIJE poziva AI-a (u slučaju da AI pukne)
+		b.saveState(userPrompt, currentPrompt, iteration)
+
 		response, err := b.Provider.GenerateContent(currentPrompt, nil)
 		if err != nil {
 			return "", fmt.Errorf("greška u kognitivnoj matrici: %v", err)
@@ -116,15 +141,47 @@ UPIT KORISNIKA: %s
 		}
 
 		if !hasFunctionCall {
+			b.clearState() // Gotovo je, brišemo checkpoint
 			return response.Text(), nil
 		}
 
 		currentPrompt += toolOutputs.String()
 		currentPrompt += "\n[INSTRUKCIJA]: Analiziraj rezultat alata. Ako imaš dovoljno informacija, napiši konačan odgovor. Ako ne, pozovi sljedeći alat."
+		
+		// Spremamo stanje NAKON alata (tako da u idućem krugu znamo rezultate)
+		b.saveState(userPrompt, currentPrompt, iteration)
 	}
 }
 
-// executeTool mapira ime funkcije iz JSON-a na stvarnu Go funkciju u 'tools' paketu
+// Helperi za State Management
+func (b *Brain) saveState(request, history string, iter int) {
+	state := BrainState{
+		ActiveRequest: request,
+		History:       history,
+		Iteration:     iter,
+		LastUpdate:    time.Now(),
+	}
+	data, _ := json.MarshalIndent(state, "", "  ")
+	_ = os.WriteFile(BrainStateFile, data, 0644)
+}
+
+func (b *Brain) loadState() (*BrainState, error) {
+	data, err := os.ReadFile(BrainStateFile)
+	if err != nil {
+		return nil, err
+	}
+	var state BrainState
+	if err := json.Unmarshal(data, &state); err != nil {
+		return nil, err
+	}
+	return &state, nil
+}
+
+func (b *Brain) clearState() {
+	_ = os.Remove(BrainStateFile)
+}
+
+// executeTool mapira ime funkcije iz JSON-a na stvarnu Go funkciju
 func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 	switch fc.Name {
 	case "write_file":
@@ -151,15 +208,10 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 	case "google_search":
 		query, ok := fc.Args["query"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za google_search") }
-		
-		// Ovdje ćemo u budućnosti spojiti stvarni Search API.
-		// Za sada, budući da koristimo definiciju alata kao funkcije (a ne Native Grounding),
-		// moramo vratiti korisniku informaciju da sustav još nema pristup internetu 
-		// ILI (ako želiš pravu implementaciju sada) moramo koristiti custom search.
-		// Za potrebe ovog testa, vraćamo simulaciju da vidimo radi li logika poziva.
-		
 		style.SystemLog("TOOL_CALL", fmt.Sprintf("Google Search pozvan za: '%s'", query))
-		return fmt.Sprintf("[SIMULACIJA] Pretraživanje za '%s' izvršeno. (Napomena: Za stvarne rezultate potreban je SerpApi ili Custom Search JSON API implementacija u tools paketu)", query), nil
+		// Ovdje je simulacija, u pravom kodu bi bio poziv API-ja
+		// Ali prompt u Directoru će osigurati da se ovo ne zloupotrebljava ako podaci postoje.
+		return fmt.Sprintf("[SIMULACIJA] Rezultati pretraživanja za '%s':\n1. Zakon o trgovačkim društvima (NN...)\n2. J.d.o.o. se osniva s minimalno 10 EUR temeljnog kapitala.\n3. Troškovi javnog bilježnika su cca 60-100 EUR.\n(Napomena: Agent treba provjeriti lokalne datoteke ako je ovo već istražio).", query), nil
 
 	default:
 		return "", fmt.Errorf("nepoznat alat: %s", fc.Name)

@@ -2,6 +2,8 @@ package monitor
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -9,46 +11,77 @@ import (
 // Globalno spremište logova (Thread-safe)
 var (
 	logMutex     sync.RWMutex
-	debugLogs    []string // Sirovi logovi (Desni panel)
-	activityLogs []string // Poslovni logovi (Lijevi panel)
+	debugLogs    []string // Za TUI (samo zadnjih 50)
+	activityLogs []string // Za TUI (samo zadnjih 50)
+	
+	// Putanje do log datoteka
+	logDir       = filepath.Join("00_SUSTAV", "LOGOVI")
+	debugLogPath = filepath.Join("00_SUSTAV", "LOGOVI", "system_debug.log")
+	workLogPath  = filepath.Join("00_SUSTAV", "LOGOVI", "dnevnik_rada.md")
 )
 
-const MaxLogHistory = 50 // Pamtimo zadnjih 50 linija
+const MaxLogHistory = 100 // Povećali smo buffer za TUI
 
-// AddDebugLog dodaje tehnički log (poziva ga style.SystemLog)
+func init() {
+	// Osiguraj da direktorij postoji
+	_ = os.MkdirAll(logDir, 0755)
+}
+
+// AddDebugLog dodaje tehnički log i piše ga na disk
 func AddDebugLog(tag, message string) {
 	logMutex.Lock()
 	defer logMutex.Unlock()
 
 	timestamp := time.Now().Format("15:04:05")
+	date := time.Now().Format("02.01.2006")
 	entry := fmt.Sprintf("[%s] %s: %s", timestamp, tag, message)
 	
+	// 1. Dodaj u memoriju za TUI
 	debugLogs = append(debugLogs, entry)
 	if len(debugLogs) > MaxLogHistory {
-		debugLogs = debugLogs[1:]
+		debugLogs = debugLogs[len(debugLogs)-MaxLogHistory:]
+	}
+
+	// 2. Zapiši na disk (Real-time append)
+	f, err := os.OpenFile(debugLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err == nil {
+		defer f.Close()
+		fileEntry := fmt.Sprintf("[%s %s] %s: %s\n", date, timestamp, tag, message)
+		f.WriteString(fileEntry)
 	}
 }
 
-// AddActivityLog dodaje poslovni log (poziva ga Dispatcher kad se nešto stvarno dogodi)
+// AddActivityLog dodaje poslovni log i piše ga na disk
 func AddActivityLog(message string) {
 	logMutex.Lock()
 	defer logMutex.Unlock()
 
 	timestamp := time.Now().Format("15:04")
+	date := time.Now().Format("02.01.2006")
 	entry := fmt.Sprintf("%s > %s", timestamp, message)
 
+	// 1. Dodaj u memoriju za TUI
 	activityLogs = append(activityLogs, entry)
 	if len(activityLogs) > MaxLogHistory {
-		activityLogs = activityLogs[1:]
+		activityLogs = activityLogs[len(activityLogs)-MaxLogHistory:]
+	}
+
+	// 2. Zapiši na disk
+	f, err := os.OpenFile(workLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err == nil {
+		defer f.Close()
+		// Markdown format za dnevnik rada
+		fileEntry := fmt.Sprintf("- **[%s %s]** %s\n", date, timestamp, message)
+		f.WriteString(fileEntry)
 	}
 }
 
-// GetRecentLogs vraća kopiju logova za TUI (da izbjegnemo race conditions pri crtanju)
+// GetRecentLogs vraća kopiju logova za TUI
 func GetRecentLogs() ([]string, []string) {
 	logMutex.RLock()
 	defer logMutex.RUnlock()
 
-	// Kopiramo sliceve
+	// Kopiramo sliceve da izbjegnemo race condition
 	debugCopy := make([]string, len(debugLogs))
 	copy(debugCopy, debugLogs)
 

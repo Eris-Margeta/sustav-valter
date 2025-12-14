@@ -2,68 +2,63 @@
 
 **OBJEKT:** Repozitorij Izvornog Koda
 **ODGOVORNA OSOBA:** Glavni Arhitekt
-**STATUS PROJEKTA:** U TIJEKU (FAZA 2 -> FAZA 3)
-**VERZIJA SUSTAVA:** 2.0.0-DAEMON
+**STATUS PROJEKTA:** OPERATIVAN (FAZA 3: INTELIGENCIJA)
+**VERZIJA SUSTAVA:** 2.1.0
 
 ---
 
-## 🏗️ TRENUTNI FOKUS (PRIORITETI)
+## 🏗️ TRENUTNI STATUS
 
-Sustav se nalazi u tranziciji između **Faze 2 (Arhitektura)** i **Faze 3 (Inteligencija)**.
-Trenutni prioritet je omogućiti agentima "oči" (pristup internetu) i "autonomiju učenja".
+Sustav je uspješno tranzicirao u **Fazu 3 (Autonomija)**.
+Agenti sada posjeduju "Oči" (Google Search), "Ruke" (Shell/Python) i sposobnost "Organskog Rasta" (Zapošljavanje).
 
-### 🔥 AKTIVNI RADNI NALOZI (TODO)
-*   [x] **Konsolidacija Dokumentacije:** Izrada centralnog `web-dokumentacija` repozitorija i brisanje starih `.md` datoteka.
-*   [ ] **Web Search Modul (Oči):**
-    *   Implementacija `google_search` alata koristeći **Gemini Search Grounding** API.
-    *   Omogućavanje agentima da dohvate stvarne podatke (zakone, cijene, vijesti).
-*   [ ] **Autonomija Učenja (Mozak):**
-    *   Izmjena sistemskih promptova: Agenti više ne traže hard-kodirane funkcije.
-    *   Knjigovođa mora moći: (1) Pretražiti zakon, (2) Napisati bash skriptu za izračun, (3) Spremiti skriptu za buduću upotrebu.
-*   [ ] **Detekcija Kadrova (HR):**
-    *   Logika kojom Uprava (Branimir) detektira "usko grlo" i predlaže Rukovoditelju otvaranje novog radnog mjesta (Agenta).
+### ✅ ZAVRŠENO (DONE)
+*   [x] **Web Dokumentacija:** Uspostavljen centralni `localhost` arhiv znanja (`valter dokumentacija`).
+*   [x] **Percepcija (Web Search):** Implementiran `Google Custom Search API` s lokalnim cacheiranjem rezultata.
+*   [x] **Organski Rast (Hiring):**
+    *   Kreiran `SystemCatalog` s definicijama uloga (DNK).
+    *   Implementiran alat `hire_agent`.
+    *   Branimir (Uprava) sada može, uz odobrenje, zaposliti nove agente.
+*   [x] **Dinamički TUI:** Dashboard sada automatski detektira i prikazuje sve zaposlene agente u realnom vremenu.
+*   [x] **Perzistencija (Checkpointing):** "Mozak" pamti stanje razmišljanja (`brain_state.json`) i nastavlja rad u slučaju prekida.
+*   [x] **Crna Kutija (Logging):** Svi logovi se pišu na disk u realnom vremenu (`00_SUSTAV/LOGOVI/`).
+*   [x] **Sigurnosni Protokoli:** Definirana stroga pravila za Python VENV i lokalne instalacije.
 
 ---
 
-## 🐛 POZNATI KVAROVI (BUG LISTA)
+## 🔥 AKTIVNI RADNI NALOZI (TODO)
 
-*   **[SREDNJE] Web Search Paraliza:** Agent trenutno halucinira da ima pristup internetu ili pokušava koristiti `curl` koji biva blokiran. (Rješenje: Implementacija Gemini Search alata).
-*   **[NISKO] Sub-Agent Loop:** Ponekad agent zapne u petlji pokušavajući isti alat više puta ako dobije grešku. (Rješenje: Poboljšanje `retry` logike u `kernel/meeting.go`).
+*   [ ] **Testiranje Autonomije:** Provesti "Stress Test" gdje Knjigovođa mora samostalno istražiti zakon i napisati Python skriptu za obračun plaće bez ljudske intervencije.
+*   [ ] **Email Integracija (Faza 4):** Spajanje Tajnice na IMAP protokol za čitanje pošte.
+*   [ ] **Mobilni Terminal:** Istraživanje mogućnosti spajanja Telegram bota kao sučelja za direktora.
 
 ---
 
 ## 📅 POVIJEST PROMJENA (CHANGELOG)
 
-### [2.0.0-DAEMON] - 14.12.2025.
-*   **Arhitektura:** Potpuni prijelaz na "Always-On" Daemon arhitekturu.
-*   **Dokumentacija:** Uspostavljen Centralni Web Arhiv (`web-dokumentacija/`). Definiran Brand Identity tvrtke TEJL.
-*   **Strategija:** Redefinicija pristupa znanju. Umjesto hard-kodiranja matematike, agenti postaju **autonomni istraživači** koji sami grade svoje alate.
-*   **Komunikacija:** Implementiran H-A-H protokol (Human-Agent-Hybrid) putem datoteka.
+### [2.1.0] - 14.12.2025. - "DOBA INTELIGENCIJE"
+*   **Web Search:** Integracija Google Custom Search API-ja.
+*   **Hiring Modul:** Sustav može dinamički kreirati nove agente (`valter zaposli`).
+*   **Brain V2:** Dodan *checkpointing* mehanizam za perzistenciju misli.
+*   **Dokumentacija:** Migracija na `web-dokumentacija` i interni web server.
+*   **TUI V2:** Dinamičko renderiranje agenata i fiksiranje layouta logova.
 
-### [1.1.0-BETA] - 13.12.2025.
-*   **Optika (DCTX):** Implementiran napredni modul za čitanje konteksta direktorija koji štedi tokene (diff analiza).
-*   **Alati:** Dodana mogućnost `write_file` i `run_shell_command`. Agenti su dobili "ruke".
-*   **Sub-Agenti:** Implementiran "Kolegij" (`sazovi_kolegij`) za rješavanje složenih problema.
+### [2.0.0-DAEMON] - 14.12.2025.
+*   **Arhitektura:** Prijelaz na "Always-On" Daemon.
+*   **H-A-H Protokol:** Asinkrona komunikacija datotekama.
 
 ### [1.0.0-ALPHA] - 13.12.2025.
-*   **Kernel:** Inicijalna Go implementacija.
-*   **Genesis:** Protokol za kreiranje strukture direktorija (`valter pokreni`).
-*   **TUI:** Osnovno terminalsko sučelje.
+*   Inicijalna Go implementacija i Genesis protokol.
 
 ---
 
-## 🔮 BUDUĆNOST (ROADMAP)
+## 🔮 VIZIJA 2026 (FAZA 4 & 5)
 
-### FAZA 4: EKSPANZIJA (Q1 2026)
-*   **Email Integracija:** Agenti dobivaju pristup IMAP/SMTP protokolu.
-*   **CRM Modul:** Automatsko praćenje klijenata u `YAML` bazi.
-*   **Mobilni Pristup:** Mogućnost slanja naloga putem Telegram/Signal bota koji piše u `.md` datoteke.
-
-### FAZA 5: SINGULARNOST (Q3 2026)
-*   **Potpuna Autonomija:** Direktor samo odobrava financijske transakcije.
-*   **Samoreplikacija:** Valter može instalirati svoju kopiju na novi server.
+*   **Q1 2026 (Ekspanzija):** Agenti dobivaju vlastite email adrese (`knjigovodja@tejl.hr`).
+*   **Q2 2026 (Glas):** Integracija TTS/STT (Text-to-Speech) za glasovne sastanke s Branimirom.
+*   **Q3 2026 (Singularnost):** Valter samostalno zakupljuje servere i širi infrastrukturu (uz budžet koji mu odredimo).
 
 ---
 
 **NAPOMENA ARHIVARA:**
-*Sve izmjene su provedene sukladno VIZIJI I STRATEGIJI (KLASA: 000-01/25-MASTER).*
+*Sustav je stabilan. Preporučuje se redoviti backup mape `00_SUSTAV`.*

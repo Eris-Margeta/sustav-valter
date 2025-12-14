@@ -9,43 +9,44 @@ date: "14.12.2025"
 
 > **POGON:** TEJL - Tvornica Elektroničkih Jedinica i Logike
 > **SEKTOR:** Kibernetika i Automatizacija
-> **VERZIJA JEZGRE:** 2.0.0-DAEMON
+> **VERZIJA JEZGRE:** 2.1.0 (DAEMON + INTELLIGENCE)
 
 ---
 
 ## 👋 DOBRODOŠLI U CENTRALNI ARHIV
 
 Ovo je službena dokumentacija operativnog sustava **VALTER**.
-Sustav nije "chatbot". To je **Digitalni Organizam** koji živi u vašem datotečnom sustavu.
+Sustav nije "chatbot". To je **Digitalni Organizam** koji živi u vašem datotečnom sustavu, raste, uči i zapošljava nove radnike.
 
 ### 🗂 SADRŽAJ DOKUMENTACIJE
 
-1.  **[VIZIJA I MISIJA](./01_VIZIJA_I_MISIJA.md)**
-    *   Što je Valter? Koja je njegova svrha?
+1.  **[VIZIJA I MISIJA (Doktrina Autonomije)](./01_VIZIJA_I_MISIJA.md)**
     *   Filozofija "Manual First, Auto Later".
+    *   **NOVO:** Koncept "Self-Tooling" (Agenti sami pišu svoje alate).
+    *   **NOVO:** Protokol organskog rasta tvrtke.
 
 2.  **[ARHITEKTURA SUSTAVA](./02_ARHITEKTURA_SUSTAVA.md)**
-    *   Kako radi Mozak (Kernel)?
-    *   Hijerarhija agenata (Direktor -> Uprava -> Radnici).
-    *   Autonomija učenja (Kako Knjigovođa uči zakone).
+    *   Katalog Radnih Mjesta (DNK sustava).
+    *   Hijerarhija: Direktor -> Uprava -> Operativci.
+    *   Proces zapošljavanja novih agenata (`valter zaposli`).
 
 3.  **[TEHNIČKI PRIRUČNIK (DEV)](./03_TEHNICKI_PRIRUCNIK.md)**
-    *   Upute za inženjere održavanja.
-    *   Implementacija Google Search API-ja.
-    *   Sigurnosni protokoli i struktura koda.
+    *   **Search API:** Google Grounding i Cache memorija.
+    *   **Sigurnost:** Python VENV pravila i izolacija.
+    *   **DCTX:** Protokol čitanja datoteka.
 
 4.  **[UPUTE ZA RUKOVODITELJE](./04_UPUTE_ZA_RUKOVODITELJE.md)**
-    *   Kako instalirati i pokrenuti sustav?
-    *   Komande: `pokreni`, `aktiviraj`, `sastanak`.
-    *   Kako komunicirati s agentima (H-A-H Protokol).
+    *   **Komandni most:** `pokreni`, `aktiviraj`, `zaposli`, `dokumentacija`.
+    *   **H-A-H Protokol:** Kako izdavati naređenja putem datoteka.
+    *   Kako odobriti zapošljavanje novih kadrova.
 
 5.  **[KNJIGA STANDARDA (BRAND)](./05_KNJIGA_STANDARDA.md)**
-    *   Vizualni identitet tvrtke TEJL.
-    *   Ton komunikacije i persona agenata.
+    *   **TEJL Identitet:** Vizualni standardi tvornice.
+    *   **VALTER Identitet:** Osobnost, ton i "Socijalistički Kiber-Futurizam".
 
 6.  **[PLAN I STATUS RADOVA](./06_PLAN_I_STATUS.md)**
     *   Dnevnik promjena (Changelog).
-    *   Popis otvorenih radnih naloga (TODO).
+    *   Trenutni fokus: Inteligencija i Perzistencija.
 
 ---
 

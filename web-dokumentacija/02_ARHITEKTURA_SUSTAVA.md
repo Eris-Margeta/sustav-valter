@@ -1,96 +1,91 @@
 # ARHITEKTURA SUSTAVA V.A.L.T.E.R.
 
 **PREDMET:** Tehnički ustroj digitalne organizacije
-**VERZIJA:** 2.1.0 (Autonomija)
+**KLASA:** 002-01/25-ARHITEKTURA
+**VERZIJA:** 2.1.0
 
 ---
 
-## I. ORGANIZACIJSKA STRUKTURA (HIJERARHIJA)
+## I. HIJERARHIJA I ORGANIZACIJA
 
-Sustav oponaša stvarnu korporativnu strukturu tvrtke TEJL. Agenti su grupirani u odjele (Sektore).
+Sustav nije "ravan" (flat). Postoji stroga zapovjedna linija.
 
-### 1. VRHOVNO ZAPOVJEDNIŠTVO
+### 1. Vrhovno Zapovjedništvo
 *   **GENERALNI DIREKTOR (Human/Korisnik):**
-    *   Vrhovni autoritet. Donosi samo strateške odluke "DA/NE".
-    *   Odobrava financijske transakcije (Likvidator).
+    *   Jedini entitet s pravom veta.
+    *   Inicira strateške ciljeve ("Otvori firmu", "Povećaj prodaju").
     *   Odobrava zapošljavanje novih agenata.
-    *   Komunicira isključivo s Upravom.
 
-### 2. UPRAVA (MANAGEMENT)
-*   **Agent: Drug Branimir (COO / Rukovoditelj):**
-    *   Prati stanje svih sektora.
-    *   Delegira zadatke nižim agentima.
-    *   **Detekcija Kadrova:** Branimir samostalno detektira potrebu za širenjem.
-        *   *Primjer:* "Opseg posla u marketingu je porastao za 300%. Predlažem zapošljavanje Tehničara za marketing." -> Šalje zahtjev Direktoru.
+### 2. Uprava (Management)
+*   **RUKOVODITELJ (Agent: Drug Branimir):**
+    *   **Uloga:** Chief Operating Officer (COO).
+    *   **Zadaća:** Prevoditi želje Direktora u konkretne zadatke za radnike.
+    *   **Ovlasti:** Nadzor svih sektora, predlaganje zapošljavanja (`hire_agent`), sazivanje kolegija.
 
-### 3. OPERATIVNI SEKTORI
-Agenti unutar sektora imaju svoje specijalizacije.
+### 3. Operativni Sektori (Radnička Klasa)
+Agenti se ne stvaraju nasumično. Oni se biraju iz **Sistemskog Kataloga (DNK)**.
+Trenutno definirane uloge u katalogu:
 
-*   **SEKTOR FINANCIJE:**
-    *   **Glavni Knjigovođa (Milka):** Odgovorna za bilancu, poreze i komunikaciju sa zakonom.
-    *   **Referent Plaća:** Specijalist za obračun (Sub-agent).
-*   **SEKTOR MARKETING:**
-    *   **Direktor Marketinga:** Strategija, branding.
-    *   **Tehničar za Marketing:** Izvedba (Ads, Social, Analytics).
-*   **SEKTOR TEHNIKA:**
-    *   **Glavni Inženjer:** Arhitektura sustava, serveri.
-    *   **Developer:** Pisanje koda.
-
----
-
-## II. CIKLUS AUTONOMNOG UČENJA (SELF-TOOLING)
-
-Ovo je temelj V.A.L.T.E.R. 2.0 filozofije.
-Mi ne programiramo znanje u agente. **Agenti sami stvaraju svoje znanje i alate.**
-
-### Primjer: Obračun Plaće
-Scenarij: Direktor zaposli novog agenta "Knjigovođa", ali sustav nema funkciju `CalculateSalary()`.
-
-1.  **Istraživanje (Google Search Grounding):**
-    *   Knjigovođa dobiva zadatak: "Obračunaj plaću za 2025."
-    *   Knjigovođa koristi alat `google_search`: *"Izračun plaće Hrvatska 2025 porezne stope zakon"*.
-    *   Dohvaća stope: Mirovinsko I (15%), Mirovinsko II (5%), Porez na dohodak (20/30%), Osobni odbitak (600€).
-
-2.  **Izrada Alata (Scripting):**
-    *   Knjigovođa ne računa "u glavi" (zbog halucinacija).
-    *   Knjigovođa koristi alat `write_file` da napiše Bash ili Go skriptu: `internal/agents/finance/tools/calc_salary.go`.
-    *   Skripta sadrži formule koje je upravo naučila.
-
-3.  **Verifikacija i Pohrana (Znanje):**
-    *   Knjigovođa pokreće skriptu pomoću `run_shell_command` s testnim podacima.
-    *   Ako je rezultat točan, sprema proceduru u `99_ZNANJE/PROCEDURE/OBRACUN_PLACE.md`.
-
-4.  **Buduća Upotreba:**
-    *   Sljedeći mjesec, Knjigovođa ne traži zakon ponovno. Ona čita `OBRACUN_PLACE.md` i pokreće svoju gotovu skriptu.
-
-**ZAKLJUČAK:** Agenti su programeri vlastitih alata.
+*   **SEKTOR FINANCIJE (02_FINANCIJE):**
+    *   *Glavni Knjigovođa:* Fiskalna odgovornost, porezi, plaće.
+*   **SEKTOR MARKETING (03_KOMUNIKACIJA/MARKETING):**
+    *   *Direktor Marketinga:* Strategija.
+    *   *Copywriter:* Pisanje sadržaja.
+*   **SEKTOR TEHNIKA (04_TEHNIKA):**
+    *   *Senior Backend Dev:* Kodiranje infrastrukture.
+    *   *Frontend Dev:* Izrada sučelja.
+    *   *Podatkovni Analitičar:* Obrada podataka.
+*   **SEKTOR UPRAVA (01_UPRAVA):**
+    *   *HR Voditelj:* Praćenje opterećenja agenata.
+    *   *Tajnica:* Administracija i sortiranje pošte.
 
 ---
 
-## III. KOMUNIKACIJA (H-A-H PROTOKOL)
+## II. KOGNITIVNA MATRICA (KAKO SUSTAV RAZMIŠLJA)
 
-**H-A-H (Human-Agent-Hybrid)** je asinkroni protokol komunikacije putem datoteka.
+Valter koristi **ReAct (Reasoning + Acting)** petlju s perzistentnom memorijom.
 
-*   **Medij:** Markdown datoteke (`KANAL_UPRAVA.md`).
-*   **Proces:** Daemon prati promjene. Nema instant chata.
-*   **Struktura:**
-    ```text
-    DATUM: 14.12.2025
-    POŠILJATELJ: Drug Branimir
-    PREDMET: Izvještaj
+### 1. Percepcija (Ulaz)
+*   **DCTX (Directory Context):** Agent "vidi" datoteke u svom folderu.
+*   **Google Search (Oči):** Agent vidi vanjski svijet (zakone, cijene, vijesti).
 
-    Druže direktore, sukladno Vašem nalogu, Milka je kreirala alat za plaće.
-    Izračun je spreman u mapi ZA_ODOBRENJE.
+### 2. Razmišljanje (Proces)
+*   **LLM (Gemini):** Analizira ulaz i odlučuje koji alat koristiti.
+*   **Checkpointing:** Svaki korak razmišljanja se zapisuje u `brain_state.json`. Ako se server ugasi usred posla, Valter nastavlja točno gdje je stao kad se ponovno upali.
 
-    ODGOVOR (Direktor): <Ovdje vi pišete>
-    ```
+### 3. Djelovanje (Izlaz)
+*   **Shell Executor (Ruke):** Izvršavanje Bash/Python skripti.
+*   **File I/O:** Pisanje izvještaja i koda.
+*   **Hiring:** Kreiranje novih agenata.
 
 ---
 
-## IV. TEHNOLOŠKI STACK
+## III. CIKLUS AUTONOMNOG UČENJA
 
-*   **Jezgra:** Go (Golang) v1.25.
-*   **AI Mozak:** Google Gemini (Primarni) / OpenRouter (Sekundarni).
-*   **Memorija:** Datotečni sustav (Txt, Md, Yaml).
-*   **Percepcija:** `dctx` (Directory Context Scanner) + `google_search` (Web).
-*   **Sučelje:** TUI (Terminal User Interface) s estetikom 80-ih.
+Ovo je mehanizam kojim agenti postaju stručnjaci bez intervencije programera.
+
+1.  **Tabula Rasa:** Novi agent (npr. Analitičar) se rađa "prazan". Ima samo osnovnu instrukciju ("Ti si analitičar").
+2.  **Akvizicija Znanja:** Analitičar dobiva zadatak. Koristi `google_search` da pronađe metodologiju.
+3.  **Izrada Alata (Tooling):**
+    *   Analitičar piše Python skriptu za analizu podataka.
+    *   **SIGURNOST:** Skripta se sprema u `ALATI/` i vrti unutar izoliranog `venv` okruženja.
+4.  **Kristalizacija:** Uspješna procedura se zapisuje u `MEMORIJA/UPUTE.md`.
+5.  **Ponovljivost:** Sljedeći put Analitičar ne traži na Googleu, već koristi svoj alat.
+
+---
+
+## IV. PROTOKOL ORGANSKOG RASTA
+
+Tvrtka raste sukladno potrebama.
+
+1.  **Monitoring:** Branimir (ili HR Voditelj) prati opterećenje.
+2.  **Zahtjev:** Branimir šalje poruku Direktoru: *"Sektor prodaje ne stiže obraditi upite. Predlažem zapošljavanje Agenta: PRODAJA."*
+3.  **Odobrenje:** Direktor odgovara: *"Zaposli."*
+4.  **Ekspanzija:** Sustav poziva `genesis.HireAgent("PRODAJA")`.
+    *   Kreira se folder `03_KOMUNIKACIJA/PRODAJA`.
+    *   Kreira se dosje.
+    *   Novi agent se pojavljuje na TUI dashboardu.
+
+---
+
+**NAPOMENA:** Ova arhitektura osigurava da je Valter teoretski vječan. Dok god ima struje i pristupa disku, on pamti, uči i raste.

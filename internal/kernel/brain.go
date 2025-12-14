@@ -20,16 +20,13 @@ type Brain struct {
 
 // InitializeBrain uspostavlja neuralnu vezu
 func InitializeBrain() (*Brain, error) {
-	// style.SystemLog("KERNEL", "Inicijalizacija kognitivne matrice...") // Spam reduction
-
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		return nil, err
 	}
 
 	limiter := NewRateLimiter(cfg.AI.RPM)
-	// Postavljamo buffer na 2s za bolji UX
-	limiter.SafetyBuffer = 2 * time.Second 
+	limiter.SafetyBuffer = 2 * time.Second
 
 	var provider providers.Provider
 
@@ -38,7 +35,13 @@ func InitializeBrain() (*Brain, error) {
 		if cfg.AI.Keys.Gemini == "" {
 			return nil, fmt.Errorf("GEMINI_API_KEY nije postavljen")
 		}
+		// Konfiguriramo Gemini Provider s alatima
 		provider, err = providers.NewGeminiProvider(cfg.AI.Keys.Gemini, cfg.AI.Model)
+		if err != nil {
+			return nil, fmt.Errorf("Greška pri inicijalizaciji Gemini providera: %w", err)
+		}
+		// Alati su postavljeni unutar NewGeminiProvider funkcije, ne moramo ih ovdje dirati.
+
 	case "openrouter":
 		if cfg.AI.Keys.OpenRouter == "" {
 			return nil, fmt.Errorf("OPENROUTER_API_KEY nije postavljen")
@@ -61,6 +64,7 @@ func InitializeBrain() (*Brain, error) {
 
 // Think implementira ReAct petlju (Reasoning + Acting)
 func (b *Brain) Think(systemPrompt string, userPrompt string, contextData string) (string, error) {
+	// Priprema prompta
 	currentPrompt := fmt.Sprintf(`
 %s
 
@@ -83,6 +87,8 @@ UPIT KORISNIKA: %s
 		b.Limiter.Wait()
 		style.SystemLog("THINK", fmt.Sprintf("Ciklus obrade %d/%d...", iteration, maxIterations))
 
+		// FIX: Ovdje šaljemo nil za toolsConfig jer su alati već registrirani na modelu
+		// prilikom inicijalizacije providera.
 		response, err := b.Provider.GenerateContent(currentPrompt, nil)
 		if err != nil {
 			return "", fmt.Errorf("greška u kognitivnoj matrici: %v", err)
@@ -97,7 +103,6 @@ UPIT KORISNIKA: %s
 				fc := part.FunctionCall
 				style.SystemLog("ACTION", fmt.Sprintf("Kibernetički nalog: %s", fc.Name))
 
-				// IZVRŠAVANJE
 				result, err := b.executeTool(fc)
 				
 				outputEntry := fmt.Sprintf("\n[SUSTAV: Rezultat alata '%s']\n%s\n", fc.Name, result)
@@ -115,7 +120,7 @@ UPIT KORISNIKA: %s
 		}
 
 		currentPrompt += toolOutputs.String()
-		currentPrompt += "\n[INSTRUKCIJA]: Analiziraj rezultat alata. Ako imaš dovoljno informacija, napiši konačan odgovor. Ako ne, pozovi sljedeći alat (npr. read_file ako ti treba sadržaj)."
+		currentPrompt += "\n[INSTRUKCIJA]: Analiziraj rezultat alata. Ako imaš dovoljno informacija, napiši konačan odgovor. Ako ne, pozovi sljedeći alat."
 	}
 }
 
@@ -128,7 +133,7 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 		if !ok1 || !ok2 { return "", fmt.Errorf("neispravni argumenti za write_file") }
 		return tools.WriteFile(path, content)
 
-	case "read_file": // --- NOVI ALAT ---
+	case "read_file":
 		path, ok := fc.Args["path"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za read_file") }
 		return tools.ReadFile(path)
@@ -142,6 +147,19 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 		tema, ok := fc.Args["tema"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za sazovi_kolegij") }
 		return b.RunMeeting(tema)
+		
+	case "google_search":
+		query, ok := fc.Args["query"].(string)
+		if !ok { return "", fmt.Errorf("neispravni argumenti za google_search") }
+		
+		// Ovdje ćemo u budućnosti spojiti stvarni Search API.
+		// Za sada, budući da koristimo definiciju alata kao funkcije (a ne Native Grounding),
+		// moramo vratiti korisniku informaciju da sustav još nema pristup internetu 
+		// ILI (ako želiš pravu implementaciju sada) moramo koristiti custom search.
+		// Za potrebe ovog testa, vraćamo simulaciju da vidimo radi li logika poziva.
+		
+		style.SystemLog("TOOL_CALL", fmt.Sprintf("Google Search pozvan za: '%s'", query))
+		return fmt.Sprintf("[SIMULACIJA] Pretraživanje za '%s' izvršeno. (Napomena: Za stvarne rezultate potreban je SerpApi ili Custom Search JSON API implementacija u tools paketu)", query), nil
 
 	default:
 		return "", fmt.Errorf("nepoznat alat: %s", fc.Name)

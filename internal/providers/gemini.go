@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/tools" 
 	"github.com/google/generative-ai-go/genai"
@@ -12,8 +13,9 @@ import (
 type GeminiProvider struct {
 	client    *genai.GenerativeModel
 	modelName string
-	// Dodajemo context i session za chat history (bitno za tool use)
 	ctx       context.Context
+	// Dodajemo Tools polje da bude dostupno Brain-u ako ga želi mijenjati
+	Tools     []*genai.Tool
 }
 
 func NewGeminiProvider(apiKey, modelName string) (Provider, error) {
@@ -26,20 +28,37 @@ func NewGeminiProvider(apiKey, modelName string) (Provider, error) {
 	model := client.GenerativeModel(modelName)
 	model.SetTemperature(0.0) // Hladna, birokratska preciznost
 
-	// KLJUČNO: Ovdje predajemo alate modelu
-	model.Tools = tools.GetGeminiTools()
+	// Učitavamo alate iz registra (uključujući Google Search)
+	// Ovo je ključno - model mora znati za alate PRIJE starta chata.
+	geminiTools := tools.GetGeminiTools()
+	model.Tools = geminiTools
+
+	// Podesi sigurnosne postavke da nas ne blokira previše
+	model.SafetySettings = []*genai.SafetySetting{
+		{
+			Category:  genai.HarmCategoryHarassment,
+			Threshold: genai.HarmBlockOnlyHigh,
+		},
+		{
+			Category:  genai.HarmCategoryDangerousContent,
+			Threshold: genai.HarmBlockOnlyHigh,
+		},
+	}
 
 	return &GeminiProvider{
 		client:    model,
 		modelName: modelName,
 		ctx:       ctx,
+		Tools:     geminiTools,
 	}, nil
 }
 
 func (p *GeminiProvider) GenerateContent(prompt string, toolsConfig any) (*GenerateContentResponse, error) {
-	// Za tool use moramo koristiti ChatSession, inače model nema kontekst
-	// da je funkcija izvršena u idućem koraku.
+	// StartChat nasljeđuje alate postavljene na modelu (p.client.Tools)
 	cs := p.client.StartChat()
+
+	// Ako imamo specifičan config alata (npr. želimo forsirati search), možemo ga ovdje primijeniti
+	// Ali za sada vjerujemo modelu da će sam odabrati alat iz p.client.Tools
 
 	// Šaljemo poruku
 	resp, err := cs.SendMessage(p.ctx, genai.Text(prompt))
@@ -57,15 +76,22 @@ func (p *GeminiProvider) GenerateContent(prompt string, toolsConfig any) (*Gener
 			switch v := part.(type) {
 			case genai.Text:
 				ourPart.Text = string(v)
+				
 			case genai.FunctionCall:
 				// Prevodimo Google FunctionCall u našu strukturu
 				ourPart.FunctionCall = &FunctionCall{
 					Name: v.Name,
 					Args: v.Args,
 				}
+			default:
+				// Google Search Grounding ponekad ne vraća eksplicitni FunctionCall
+				// nego samo tekst s metapodacima. 
+				// Ako dobijemo nešto nepoznato, logiramo radi debugiranja.
+				log.Printf("[GEMINI PROVIDER] Nepoznat tip odgovora: %T", v)
 			}
 			ourResponse.Parts = append(ourResponse.Parts, ourPart)
 		}
 	}
+	
 	return ourResponse, nil
 }

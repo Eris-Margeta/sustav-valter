@@ -29,7 +29,7 @@ A) **AKO TI FALI ZNANJE (npr. zakon, porezna stopa):**
 B) **AKO TI FALI VJEŠTINA (npr. izračun plaće, konverzija valute):**
    - Nemoj tražiti od korisnika da računa.
    - Napiši SKRIPTU (Bash/Go/Python) koristeći alat 'write_file'.
-   - Spremi skriptu u svoj radni direktorij.
+   - Spremi skriptu u svoj radni direktorij (mapa ALATI).
    - Izvrši skriptu koristeći 'run_shell_command' da dobiješ rezultat.
 
 ## 3. SIGURNOSNI PROTOKOL (PYTHON/NODE/GO)
@@ -76,4 +76,10 @@ func GetDirectorSystemPrompt(companyName string) string {
 5. Tvoj cilj je da tvrtka funkcionira i kad Direktor spava.
 `
 	return basePrompt + specificInstructions
+}
+
+// GetWorkerSystemPrompt generira prompt za radnike (OVO JE FALILO)
+func GetWorkerSystemPrompt(name, role, companyName string) string {
+	now := time.Now().Format("02.01.2006 15:04:05")
+	return fmt.Sprintf(UniversalSystemPrompt, name, role, companyName, now)
 }

@@ -16,10 +16,10 @@ import (
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
 	"github.com/Eris-Margeta/sustav-valter/internal/tools"
 	"github.com/Eris-Margeta/sustav-valter/internal/tui"
+	"github.com/Eris-Margeta/sustav-valter/internal/web"
 )
 
 func main() {
-	// Definiranje CLI flagova
 	initCmd := flag.NewFlagSet("pokreni", flag.ExitOnError)
 
 	if len(os.Args) < 2 {
@@ -28,27 +28,30 @@ func main() {
 	}
 
 	switch os.Args[1] {
-	case "pokreni": // Bivši 'init'
+	case "pokreni":
 		initCmd.Parse(os.Args[2:])
 		args := initCmd.Args()
-		companyName := "TEJL d.o.o." // Default
+		companyName := "TEJL d.o.o."
 		if len(args) > 0 {
 			companyName = args[0]
 		}
 		runGenesis(companyName)
 
-	case "aktiviraj": // NOVO: Daemon mode (TUI)
+	case "aktiviraj":
 		runDaemon()
 
-	case "status": // Ažurirani status
+	case "status":
 		runStatus()
 
-	case "sastanak": // Bivši 'consult'
+	case "sastanak":
 		runMeeting()
+
+	case "dokumentacija":
+		web.StartServer()
 
 	default:
 		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA. PREKID PROTOKOLA.")
-		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak")
+		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak, dokumentacija")
 		os.Exit(1)
 	}
 }
@@ -60,13 +63,8 @@ func runGenesis(name string) {
 	}
 }
 
-// runDaemon pokreće "Always-On" mod s TUI sučeljem
 func runDaemon() {
-
-	// 1. Pokrećemo Dispečera u pozadini (Goroutine)
-  // On će vrtiti petlju i provjeravati poruke dok TUI crta sučelje
-  go kernel.StartDispatcher()
-	// 2. Pokrećemo TUI
+	go kernel.StartDispatcher()
 	if err := tui.Start(); err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> FATAL ERROR U TUI SUSTAVU: %v", err))
 		os.Exit(1)
@@ -91,20 +89,17 @@ func runStatus() {
 }
 
 func runMeeting() {
-	// 1. Inicijalizacija Mozga
 	brain, err := kernel.InitializeBrain()
 	if err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> KERNEL PANIC: %v", err))
 		os.Exit(1)
 	}
 
-	// 2. PROVJERA: Postoji li direktor?
 	entries, _ := os.ReadDir("05_LJUDI")
 	firstMeeting := len(entries) == 0
 
 	style.Header("UREDI UPRAVE - SASTANAK S DIREKTOROM")
 	
-	// LOGIKA INICIJALNOG SASTANKA (GENESIS)
 	if firstMeeting {
 		style.Typewriter(style.ValterYellow, ">> BRANIMIR: Dobar dan. Vidim da nismo službeno upoznati.")
 		style.Typewriter(style.ValterYellow, ">> BRANIMIR: Sustav zahtijeva registraciju Generalnog Direktora.")
@@ -119,17 +114,14 @@ func runMeeting() {
 				return
 			}
 			
-			// KREIRANJE FOLDERA DIREKTORA
 			dirSlug := strings.ReplaceAll(strings.ToUpper(directorName), " ", "_")
 			dirPath := filepath.Join("05_LJUDI", dirSlug)
 			
-			// Kreiramo strukturu
 			if err := os.MkdirAll(filepath.Join(dirPath, "KOMUNIKACIJA"), 0755); err != nil {
 				style.Typewriter(style.ValterRed, fmt.Sprintf("Greška pri kreiranju ureda: %v", err))
 				return
 			}
 			
-			// Kreiramo DOSJE.yaml
 			dosjeContent := fmt.Sprintf(`identitet:
   ime: "%s"
   titula: "Generalni Direktor"
@@ -141,7 +133,6 @@ povijest:
 			
 			os.WriteFile(filepath.Join(dirPath, "DOSJE.yaml"), []byte(dosjeContent), 0644)
 			
-			// Kreiramo Kanal Uprave
 			initialMsg := fmt.Sprintf(`---
 DATUM: %s
 POŠILJATELJ: Drug Branimir (Uprava)
@@ -191,7 +182,6 @@ ODGOVOR (%s):
 			continue
 		}
 
-		// Specifičan prompt za sastanak uživo
 		systemPrompt := agents.GetDirectorSystemPrompt(brain.Config.Identity.CompanyName) + 
 			"\nKONTEKST: Nalaziš se na sastanku uživo s Direktorom. Budi kratak, precizan i strateški orijentiran."
 
@@ -216,11 +206,12 @@ func printWelcome() {
 	style.Header("SUSTAV V.A.L.T.E.R.")
 	style.Typewriter(style.ValterCyan, "Višenamjenski Automatizirani Logističko-Tehnološki Elektronički Rukovoditelj")
 	fmt.Println()
-	style.Typewriter(style.ValterFaint, "Verzija: 2.0.0-DAEMON")
+	style.Typewriter(style.ValterFaint, "Verzija: 2.1.0-DAEMON")
 	fmt.Println()
 	style.Typewriter(style.ValterGreen, "Komande:")
 	fmt.Println("  valter pokreni [ime]   -> Inicijalizacija tvrtke")
 	fmt.Println("  valter aktiviraj       -> Pokretanje autonomnog rada (Daemon)")
 	fmt.Println("  valter sastanak        -> Razgovor s Upravom")
 	fmt.Println("  valter status          -> Brzi pregled stanja")
+	fmt.Println("  valter dokumentacija   -> Web Arhiv Znanja")
 }

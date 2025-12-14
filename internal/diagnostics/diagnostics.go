@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
-	"time"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"

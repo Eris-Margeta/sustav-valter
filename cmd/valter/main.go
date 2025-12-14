@@ -11,7 +11,7 @@ import (
 
 	"github.com/Eris-Margeta/sustav-valter/internal/agents"
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
-	"github.com/Eris-Margeta/sustav-valter/internal/diagnostics" // <--- NOVI IMPORT
+	"github.com/Eris-Margeta/sustav-valter/internal/diagnostics"
 	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
 	"github.com/Eris-Margeta/sustav-valter/internal/kernel"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
@@ -52,29 +52,25 @@ func main() {
 
 	case "zaposli":
 		if len(os.Args) < 3 {
-			style.Typewriter(style.ValterYellow, ">> KORIŠTENJE: valter zaposli \"IME ULOGE\" [SEKTOR]")
-			fmt.Println("   Primjeri sektora: UPRAVA, FINANCIJE, MARKETING, TEHNIKA")
-			fmt.Println("   Primjer: valter zaposli \"Glavni Knjigovođa\" FINANCIJE")
+			style.Typewriter(style.ValterYellow, ">> KORIŠTENJE: valter zaposli \"ID_ULOGE\"")
+			fmt.Println("   Primjeri iz kataloga: KNJIGOVODA, MARKETING_DIREKTOR, PRODAJA, DEV_BACKEND")
+			fmt.Println("   Primjer: valter zaposli KNJIGOVODA")
 			os.Exit(1)
 		}
-		roleName := os.Args[2]
-		sector := "OPCE"
-		if len(os.Args) > 3 {
-			sector = os.Args[3]
-		}
+		roleID := os.Args[2]
 		
-		if err := genesis.HireAgent(roleName, sector); err != nil {
+		// FIX: HireAgent sada prima samo ID uloge, jer sektor čita iz Kataloga
+		if err := genesis.HireAgent(roleID); err != nil {
 			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI ZAPOŠLJAVANJU: %v", err))
 			os.Exit(1)
 		}
 
-	// --- NOVA KOMANDA ---
 	case "test":
 		diagnostics.RunSelfCheck()
 
 	default:
 		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA. PREKID PROTOKOLA.")
-		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak, dokumentacija, test")
+		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak, dokumentacija, zaposli, test")
 		os.Exit(1)
 	}
 }
@@ -237,6 +233,6 @@ func printWelcome() {
 	fmt.Println("  valter sastanak           -> Razgovor s Upravom")
 	fmt.Println("  valter status             -> Brzi pregled stanja")
 	fmt.Println("  valter dokumentacija      -> Web Arhiv Znanja")
-	fmt.Println("  valter zaposli [uloga]    -> Kreiranje novog agenta")
+	fmt.Println("  valter zaposli [uloga]    -> Kreiranje novog agenta (npr. KNJIGOVODA)")
 	fmt.Println("  valter test               -> Dijagnostika sustava")
 }

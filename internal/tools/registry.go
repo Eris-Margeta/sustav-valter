@@ -8,19 +8,30 @@ func GetGeminiTools() []*genai.Tool {
 			FunctionDeclarations: []*genai.FunctionDeclaration{
 				{
 					Name:        "write_file",
-					Description: "Kreira ili pregazi tekstualnu datoteku na navedenoj putanji.",
+					Description: "Kreira ili pregazi tekstualnu datoteku. Koristi za pisanje izvještaja, koda ili bilješki.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
-							"path":    {Type: genai.TypeString, Description: "Relativna putanja (npr. '01_UPRAVA/odluka.md')."},
-							"content": {Type: genai.TypeString, Description: "Puni sadržaj datoteke."},
+							"path":    {Type: genai.TypeString, Description: "Relativna putanja."},
+							"content": {Type: genai.TypeString, Description: "Sadržaj."},
 						},
 						Required: []string{"path", "content"},
 					},
 				},
 				{
+					Name:        "read_file",
+					Description: "Čita sadržaj postojeće datoteke. KORISTI OVO ako ti treba sadržaj dokumenta, koda ili loga.",
+					Parameters: &genai.Schema{
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"path": {Type: genai.TypeString, Description: "Relativna putanja do datoteke."},
+						},
+						Required: []string{"path"},
+					},
+				},
+				{
 					Name:        "run_shell_command",
-					Description: "Izvršava bash komandu. Koristi za provjeru stanja, git, listanje.",
+					Description: "Izvršava bash komandu.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -29,14 +40,13 @@ func GetGeminiTools() []*genai.Tool {
 						Required: []string{"command"},
 					},
 				},
-				// --- NOVI ALAT ---
 				{
 					Name:        "sazovi_kolegij",
-					Description: "Pokreće interaktivni proces rješavanja problema (Sub-Agent). Koristi ovo KADA NE ZNAŠ ODGOVOR ili kada moraš istražiti sustav korak-po-korak (npr. debugging, istraživanje API-ja, provjera stanja servera).",
+					Description: "Pokreće sub-agenta za rješavanje složenih problema.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
-							"tema": {Type: genai.TypeString, Description: "Točan opis problema koji sub-agent mora riješiti (npr. 'Saznaj zašto git push ne prolazi')."},
+							"tema": {Type: genai.TypeString, Description: "Opis problema."},
 						},
 						Required: []string{"tema"},
 					},

@@ -3,7 +3,7 @@ package kernel
 import (
 	"fmt"
 	"strings"
-	"time" // Vraćamo time jer nam treba za Limiter tuning
+	"time"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
 	"github.com/Eris-Margeta/sustav-valter/internal/providers"
@@ -11,23 +11,24 @@ import (
 	"github.com/Eris-Margeta/sustav-valter/internal/tools"
 )
 
+// Brain predstavlja kognitivnu jedinicu sustava
 type Brain struct {
 	Config   *config.Config
 	Provider providers.Provider
 	Limiter  *RateLimiter
 }
 
+// InitializeBrain uspostavlja neuralnu vezu
 func InitializeBrain() (*Brain, error) {
-	style.SystemLog("KERNEL", "Inicijalizacija kognitivne matrice...")
+	// style.SystemLog("KERNEL", "Inicijalizacija kognitivne matrice...") // Spam reduction
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		return nil, err
 	}
 
-	// TUNING: Smanjujemo buffer na 2 sekunde umjesto 15 za bolji UX
-	// Ako je RPM 20, interval je 3s. Sa bufferom 2s, ukupno čekanje je 5s između burstova.
 	limiter := NewRateLimiter(cfg.AI.RPM)
+	// Postavljamo buffer na 2s za bolji UX
 	limiter.SafetyBuffer = 2 * time.Second 
 
 	var provider providers.Provider
@@ -58,12 +59,12 @@ func InitializeBrain() (*Brain, error) {
 	}, nil
 }
 
-// Think implementira ReAct petlju
+// Think implementira ReAct petlju (Reasoning + Acting)
 func (b *Brain) Think(systemPrompt string, userPrompt string, contextData string) (string, error) {
 	currentPrompt := fmt.Sprintf(`
 %s
 
---- KONTEKST TVRTKE (TFS SNAPSHOT) ---
+--- KONTEKST TVRTKE (FILE SYSTEM) ---
 %s
 --- KRAJ KONTEKSTA ---
 
@@ -104,6 +105,7 @@ UPIT KORISNIKA: %s
 					style.SystemLog("ERROR", fmt.Sprintf("%v", err))
 					outputEntry = fmt.Sprintf("\n[SUSTAV: GREŠKA alata '%s']\n%v\n", fc.Name, err)
 				}
+				
 				toolOutputs.WriteString(outputEntry)
 			}
 		}
@@ -113,11 +115,11 @@ UPIT KORISNIKA: %s
 		}
 
 		currentPrompt += toolOutputs.String()
-		currentPrompt += "\n[INSTRUKCIJA]: Nastavi s operacijom. Ako je zadatak gotov, podnesi izvještaj."
+		currentPrompt += "\n[INSTRUKCIJA]: Analiziraj rezultat alata. Ako imaš dovoljno informacija, napiši konačan odgovor. Ako ne, pozovi sljedeći alat (npr. read_file ako ti treba sadržaj)."
 	}
 }
 
-// executeTool mapira alate
+// executeTool mapira ime funkcije iz JSON-a na stvarnu Go funkciju u 'tools' paketu
 func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 	switch fc.Name {
 	case "write_file":
@@ -126,15 +128,19 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 		if !ok1 || !ok2 { return "", fmt.Errorf("neispravni argumenti za write_file") }
 		return tools.WriteFile(path, content)
 
+	case "read_file": // --- NOVI ALAT ---
+		path, ok := fc.Args["path"].(string)
+		if !ok { return "", fmt.Errorf("neispravni argumenti za read_file") }
+		return tools.ReadFile(path)
+
 	case "run_shell_command":
 		cmd, ok := fc.Args["command"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za run_shell_command") }
 		return tools.RunShellCommand(cmd)
 
-	case "sazovi_kolegij": // --- NOVI HANDLER ---
+	case "sazovi_kolegij":
 		tema, ok := fc.Args["tema"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za sazovi_kolegij") }
-		// Pozivamo rekurzivni proces
 		return b.RunMeeting(tema)
 
 	default:

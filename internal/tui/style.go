@@ -2,59 +2,65 @@ package tui
 
 import "github.com/charmbracelet/lipgloss"
 
-// Boje Sustava (Retro-Terminal)
+// --- PALETA BOJA (ISKRA DELTA 80s) ---
 var (
-	ColorGreen  = lipgloss.Color("#00FF00") // Iskra Zelena (Idle)
-	ColorYellow = lipgloss.Color("#FFD700") // Upozorenje (Comm)
-	ColorBlue   = lipgloss.Color("#00BFFF") // Rad (Processing)
-	ColorRed    = lipgloss.Color("#FF0000") // Greška (Error)
-	ColorGray   = lipgloss.Color("#666666") // Inactive
-	ColorDark   = lipgloss.Color("#1a1a1a") // Pozadina
+	ColorCRTGreen   = lipgloss.Color("#33FF33") // Glavna boja (Terminal Zelena)
+	ColorCRTAmber   = lipgloss.Color("#FFB000") // Upozorenja (Jantarna)
+	ColorCRTBlue    = lipgloss.Color("#00CCFF") // Procesiranje (Cijan)
+	ColorCRTRed     = lipgloss.Color("#FF3333") // Greške/Alarm
+	ColorDim        = lipgloss.Color("#444444") // Neaktivno/Sivo
+	ColorBackground = lipgloss.Color("#000000") // Crna pozadina
+	ColorText       = lipgloss.Color("#DDDDDD") // Običan tekst
 )
 
-// Stilovi Okvira
+// --- STILOVI OKVIRA ---
+
 var (
-	// Glavni kontejner
-	AppStyle = lipgloss.NewStyle().
-		Padding(1, 2).
-		Foreground(ColorGreen)
+	// Glavni naslov (Invertirane boje)
+	TitleStyle = lipgloss.NewStyle().
+		Foreground(ColorBackground).
+		Background(ColorCRTGreen).
+		Bold(true).
+		Padding(0, 1)
 
-	// Zaglavlje
-	HeaderStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#000000")).
-		Background(ColorGreen).
-		Padding(0, 1).
-		Bold(true)
+	// Statusna traka (Uptime)
+	StatusBarStyle = lipgloss.NewStyle().
+		Foreground(ColorCRTGreen).
+		Padding(0, 1)
 
-	// Kutija Agenta (Osnovna)
+	// Okvir za Agente (Gornji red)
 	AgentBoxStyle = lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(ColorGray).
+		BorderForeground(ColorDim).
 		Padding(0, 1).
-		Width(30).
-		Height(6)
+		MarginRight(1) // Razmak između kućica
 
-	// Log Panel
-	LogBoxStyle = lipgloss.NewStyle().
+	// Okvir za "Dnevnik Rada" (Javni logovi - Lijevo dolje)
+	ActivityLogStyle = lipgloss.NewStyle().
 		Border(lipgloss.NormalBorder()).
-		BorderForeground(ColorGray).
-		Padding(0, 1).
-		Width(94). // 3 agenta * 30 + margine
-		Height(8)
+		BorderForeground(ColorCRTGreen). // Svijetli okvir jer je bitno
+		Padding(0, 1)
+
+	// Okvir za "Debug Konzolu" (Sirovi logovi - Desno dolje)
+	DebugLogStyle = lipgloss.NewStyle().
+		Border(lipgloss.NormalBorder()).
+		BorderForeground(ColorDim). // Tamniji okvir
+		Foreground(ColorDim).       // Tamniji tekst da ne smeta
+		Padding(0, 1)
 )
 
-// Helper za statusnu boju
+// Helper za statusne boje
 func GetStatusColor(status string) lipgloss.Color {
 	switch status {
 	case "MIROVANJE":
-		return ColorGreen
+		return ColorCRTGreen
 	case "KOMUNIKACIJA":
-		return ColorYellow
+		return ColorCRTAmber
 	case "RAD":
-		return ColorBlue
-	case "GREŠKA":
-		return ColorRed
+		return ColorCRTBlue
+	case "GREŠKA", "ALARM":
+		return ColorCRTRed
 	default:
-		return ColorGray
+		return ColorDim
 	}
 }

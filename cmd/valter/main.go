@@ -5,15 +5,17 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
-	"github.com/Eris-Margeta/sustav-valter/internal/tui"
 	"github.com/Eris-Margeta/sustav-valter/internal/agents"
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
 	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
 	"github.com/Eris-Margeta/sustav-valter/internal/kernel"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
 	"github.com/Eris-Margeta/sustav-valter/internal/tools"
+	"github.com/Eris-Margeta/sustav-valter/internal/tui"
 )
 
 func main() {
@@ -35,7 +37,7 @@ func main() {
 		}
 		runGenesis(companyName)
 
-	case "aktiviraj": // NOVO: Daemon mode
+	case "aktiviraj": // NOVO: Daemon mode (TUI)
 		runDaemon()
 
 	case "status": // Ažurirani status
@@ -60,8 +62,11 @@ func runGenesis(name string) {
 
 // runDaemon pokreće "Always-On" mod s TUI sučeljem
 func runDaemon() {
-	// Brišemo stari placeholder
-	// Pokrećemo TUI
+
+	// 1. Pokrećemo Dispečera u pozadini (Goroutine)
+  // On će vrtiti petlju i provjeravati poruke dok TUI crta sučelje
+  go kernel.StartDispatcher()
+	// 2. Pokrećemo TUI
 	if err := tui.Start(); err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> FATAL ERROR U TUI SUSTAVU: %v", err))
 		os.Exit(1)
@@ -81,12 +86,8 @@ func runStatus() {
 	fmt.Printf("   Organizacija:   %s\n", cfg.Identity.CompanyName)
 	fmt.Printf("   Sustav:         %s\n", cfg.Identity.SystemName)
 	
-	// Ovdje ćemo kasnije čitati pravi status iz 00_SUSTAV/STATUS.json
 	fmt.Println()
-	style.Typewriter(style.ValterFaint, "--- STATUSI AGENATA (PREGLED) ---")
-	fmt.Println("   [ZELENO] BRANIMIR (Uprava):   Spreman.")
-	fmt.Println("   [SIVO]   MILKA (Financije):   Neaktivna.")
-	fmt.Println("   [SIVO]   INŽENJER (Tehnika):  Neaktivan.")
+	style.Typewriter(style.ValterFaint, "Za detaljni pregled u realnom vremenu pokrenite: 'valter aktiviraj'")
 }
 
 func runMeeting() {
@@ -97,9 +98,76 @@ func runMeeting() {
 		os.Exit(1)
 	}
 
+	// 2. PROVJERA: Postoji li direktor?
+	entries, _ := os.ReadDir("05_LJUDI")
+	firstMeeting := len(entries) == 0
+
 	style.Header("UREDI UPRAVE - SASTANAK S DIREKTOROM")
-	style.Typewriter(style.ValterYellow, ">> Prisutan: Drug Branimir (Rukovoditelj)")
-	style.Typewriter(style.ValterFaint, ">> (Ovo je sinkroni kanal za strateške odluke. Upiši 'exit' za kraj)")
+	
+	// LOGIKA INICIJALNOG SASTANKA (GENESIS)
+	if firstMeeting {
+		style.Typewriter(style.ValterYellow, ">> BRANIMIR: Dobar dan. Vidim da nismo službeno upoznati.")
+		style.Typewriter(style.ValterYellow, ">> BRANIMIR: Sustav zahtijeva registraciju Generalnog Direktora.")
+		style.Typewriter(style.ValterCyan, ">> Unesite Vaše puno Ime i Prezime za kreiranje dosjea:")
+		
+		scanner := bufio.NewScanner(os.Stdin)
+		style.ValterGreen.Print("UNOS > ")
+		if scanner.Scan() {
+			directorName := strings.TrimSpace(scanner.Text())
+			if directorName == "" {
+				fmt.Println("Prekid.")
+				return
+			}
+			
+			// KREIRANJE FOLDERA DIREKTORA
+			dirSlug := strings.ReplaceAll(strings.ToUpper(directorName), " ", "_")
+			dirPath := filepath.Join("05_LJUDI", dirSlug)
+			
+			// Kreiramo strukturu
+			if err := os.MkdirAll(filepath.Join(dirPath, "KOMUNIKACIJA"), 0755); err != nil {
+				style.Typewriter(style.ValterRed, fmt.Sprintf("Greška pri kreiranju ureda: %v", err))
+				return
+			}
+			
+			// Kreiramo DOSJE.yaml
+			dosjeContent := fmt.Sprintf(`identitet:
+  ime: "%s"
+  titula: "Generalni Direktor"
+  ovlasti: ["SUPERUSER", "FINANCIJE", "ZAPOSLJAVANJE"]
+povijest:
+  - datum: "%s"
+    dogadaj: "Preuzimanje dužnosti"
+`, directorName, time.Now().Format("02.01.2006"))
+			
+			os.WriteFile(filepath.Join(dirPath, "DOSJE.yaml"), []byte(dosjeContent), 0644)
+			
+			// Kreiramo Kanal Uprave
+			initialMsg := fmt.Sprintf(`---
+DATUM: %s
+POŠILJATELJ: Drug Branimir (Uprava)
+PRIMATELJ: %s (Direktor)
+PREDMET: Dobrodošlica i preuzimanje dužnosti
+
+Druže Direktore, čast mi je.
+Vaš ured je postavljen. Dosje je kreiran.
+Sustav V.A.L.T.E.R. je spreman za Vaše strateške naredbe.
+
+Molim Vas, dajte nam prve smjernice: Koja je trenutna glavna misija naše tvrtke?
+
+ODGOVOR (%s): 
+`, time.Now().Format("02.01.2006 15:04"), directorName, directorName)
+
+			os.WriteFile(filepath.Join(dirPath, "KOMUNIKACIJA", "KANAL_UPRAVA.md"), []byte(initialMsg), 0644)
+
+			style.Typewriter(style.ValterGreen, fmt.Sprintf("\n>> Registracija uspješna. Ured: %s", dirPath))
+			style.Typewriter(style.ValterGreen, ">> Branimir je ostavio prvu poruku u KANAL_UPRAVA.md.")
+			style.Typewriter(style.ValterFaint, ">> (Sada nastavljamo sastanak...)")
+		}
+	} else {
+		style.Typewriter(style.ValterYellow, ">> Prisutan: Drug Branimir (Rukovoditelj)")
+	}
+
+	style.Typewriter(style.ValterFaint, ">> (Ovo je sinkroni kanal. Upiši 'exit' za kraj)")
 	fmt.Println()
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -112,7 +180,7 @@ func runMeeting() {
 		userInput := scanner.Text()
 
 		if strings.ToLower(userInput) == "exit" {
-			style.Typewriter(style.ValterGreen, ">> Sastanak zaključen. Bilješka arhivirana.")
+			style.Typewriter(style.ValterGreen, ">> Sastanak zaključen.")
 			break
 		}
 

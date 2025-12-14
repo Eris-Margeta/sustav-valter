@@ -1,24 +1,23 @@
-Evo `README.md` datoteke. Dizajnirana je kao naslovna stranica tehničkog priručnika, spajajući estetiku projekta s jasnim, modernim uputama za korištenje.
-
-Kopiraj ovaj sadržaj u korijen projekta.
-
-***
-
 # SUSTAV V.A.L.T.E.R.
 
 **(Višenamjenski Automatizirani Logističko-Tehnološki Elektronički Rukovoditelj)**
 
 > **RADNA ORGANIZACIJA:** TEJL - Sektor za Kibernetiku
-> **VERZIJA JEZGRE:** 1.0.0-ALPHA
-> **ARHITEKTURA:** GO (Golang) v1.25
+> **VERZIJA JEZGRE:** 2.0.0-DAEMON
+> **ARHITEKTURA:** GO (Golang) v1.25 + Bubbletea TUI
 
 ---
 
 ## 📖 O SUSTAVU
 
-**VALTER** nije običan "chatbot". To je **Digitalni Rukovoditelj** i operativni sustav za vašu tvrtku.
+**VALTER** nije "chatbot". To je **Digitalni Organizam** koji živi u vašem datotečnom sustavu.
 
-Za razliku od standardnih AI alata, VALTER "živi" u vašem datotečnom sustavu (**TFS - TEJL File System**). On ne zahtijeva bazu podataka; on koristi mape i tekstualne datoteke kako bi održavao stanje, pamtio odluke i upravljao poslovanjem (financije, razvoj, komunikacija) uz vojničku disciplinu i birokratsku preciznost karakterističnu za industrijske gigante 1980-ih.
+Za razliku od standardnih AI alata koji čekaju vaš upit, VALTER radi u pozadini (Daemon). On ima:
+1.  **Bioritam:** Radi 0-24, prati vrijeme i rokove.
+2.  **Hijerarhiju:** Direktor komunicira s Upravom (Drug Branimir), a Uprava delegira zadatke agentima (Milka, Inženjer).
+3.  **Tijelo:** Vizualnu kontrolnu ploču (TUI) koja prikazuje stanje sustava u realnom vremenu.
+
+Komunikacija se odvija **asinkrono** putem tekstualnih datoteka u mapi `05_LJUDI`. Nema chat prozora. Vi ostavljate nalog "na stolu", a Valter ga obrađuje kad stigne.
 
 ---
 
@@ -28,78 +27,76 @@ Sustav je dizajniran za **Unix/Mac** okruženje.
 
 ### 1. Preduvjeti
 *   Instaliran **Go 1.25** ili noviji.
-*   Pristup terminalu s administratorskim ovlastima (`sudo`).
+*   Pristup terminalu.
 
 ### 2. Izgradnja i Instalacija
-Koristite priloženu skriptu za automatsku kompilaciju i instalaciju u sistemsku putanju (`/usr/local/bin`).
+Koristite priloženu skriptu za automatsku kompilaciju i instalaciju.
 
 ```bash
 chmod +x install.sh
 ./install.sh
 ```
 
-Nakon uspješne instalacije, komanda `valter` bit će dostupna u cijelom sustavu.
-
 ---
 
 ## ⚙️ KONFIGURACIJA POGONA
 
-Prije prvog pokretanja, potrebno je definirati varijable okoline (najbolje u vašem `.zshrc` ili `.bash_profile`):
+Definirajte varijable okoline (u `.zshrc` ili `.bash_profile`):
 
 ```bash
-# --- OBVEZNO: AI PROVIDERI (Jedan ili oba) ---
-export GEMINI_API_KEY="vaš_google_ključ"
-export OPENROUTER_API_KEY="vaš_openrouter_ključ"
+# --- OBVEZNO ---
+export GEMINI_API_KEY="vaš_ključ"
 
-# --- OPCIONALNO: FINO PODEŠAVANJE (Preporučeno) ---
-# Odabir "mozga" (gemini ili openrouter)
-export VALTER_PROVIDER="gemini"
-
-# Odabir modela (Preporuka: gemini-1.5-flash radi stabilnosti i limita)
-export VALTER_MODEL="gemini-1.5-flash"
-
-# Requests Per Minute (Brzina rada)
-# Sustav ima ugrađeni limiter. Preporuka je 2 RPM za siguran rad.
-export VALTER_RPM="2"
+# --- PREPORUČENO (Zaštita od limita) ---
+# Broj zahtjeva po minuti (Request Per Minute).
+# Za Free Tier preporučuje se 5 do 10.
+export VALTER_RPM="5"
 ```
 
 ---
 
 ## 🚀 OPERATIVNI RAD
 
-### 1. Inicijalizacija Tvrtke (Genesis)
-Pozicionirajte se u prazan direktorij gdje želite osnovati tvrtku i pokrenite:
+### 1. Inicijalizacija (Genesis)
+Ako pokrećete sustav prvi put u novom direktoriju:
 
 ```bash
-valter init "IME VAŠE TVRTKE d.o.o."
+valter pokreni "IME TVRTKE d.o.o."
 ```
-Ovo će generirati **TFS** (strukturu mapa: `01_UPRAVA`, `02_FINANCIJE`...) i osnovne konfiguracijske datoteke.
+Ovo kreira **TFS** (strukturu mapa: `01_UPRAVA`, `02_FINANCIJE`...).
 
-### 2. Provjera Statusa
-Za provjeru veza s centralnim komitetom (AI API) i učitanih postavki:
+### 2. Aktivacija Sustava (Daemon)
+Ovo je glavna komanda. Ona pokreće "mozak" i grafičko sučelje. Držite ovaj terminal otvorenim.
 
 ```bash
-valter status
+valter aktiviraj
 ```
+*Vidjet ćete status agenata (Zeleno/Žuto/Plavo) i logove aktivnosti.*
 
-### 3. Konzultacije (Glavni Terminal)
-Za razgovor s Drugom Rukovoditeljem i izdavanje naredbi:
+### 3. Inicijalni Sastanak / Intervencija
+Za registraciju direktora ili hitne sastanke s upravom (sinkroni chat):
 
 ```bash
-valter consult
+valter sastanak
 ```
+
+### 4. Komunikacija (H-A-H Protokol)
+Kada sustav radi (`aktiviraj`), komunikacija se odvija ovako:
+1.  Otvorite datoteku `05_LJUDI/[VAŠE_IME]/KOMUNIKACIJA/KANAL_UPRAVA.md`.
+2.  Pročitajte poruku od Branimira.
+3.  Upišite odgovor iza `ODGOVOR (...):`.
+4.  Spremite datoteku.
+5.  Gledajte na Dashboardu kako Branimir prelazi u **PLAVO** (Rad).
 
 ---
 
-## 📂 REFERADA (DOKUMENTACIJA)
+## 📂 STRUKTURA SUSTAVA (TFS)
 
-Za sve inženjere koji rade na razvoju i održavanju sustava VALTER, obavezno je proučavanje sljedeće dokumentacije koja se nalazi u ovom repozitoriju:
-
-*   **[UPUTE-ZA-RAZVOJ.md](UPUTE-ZA-RAZVOJ.md)**
-    *   *Sadržaj:* Filozofija koda, standardi imenovanja, arhitektura kernela, sigurnosni protokoli.
-    
-*   **[ZADATCI.md](ZADATCI.md)**
-    *   *Sadržaj:* Strateški plan razvoja, trenutni prioriteti (TODO lista) i dugoročna vizija.
+*   `00_SUSTAV/`: Memorija agenata, cache i konfiguracija.
+*   `01_UPRAVA/`: Strateški dokumenti i odluke.
+*   `02_FINANCIJE/`: Računi, plaće, porezi.
+*   `05_LJUDI/`: Uredi ljudskih zaposlenika (ovdje se odvija komunikacija).
+*   `99_ZNANJE/`: Zakoni, procedure i priručnici.
 
 ---
 

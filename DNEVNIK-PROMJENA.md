@@ -9,6 +9,23 @@ Format se temelji na principima [Keep a Changelog](https://keepachangelog.com/en
 
 ---
 
+
+## [2.0.0-DAEMON] - 14.12.2025.
+
+### 🏭 USVOJENO / NOVI POGONI
+*   **Arhitektura "Always-On" (Daemon):** Sustav je transformiran iz CLI alata ("one-off") u trajni proces koji radi u pozadini 0-24. Implementirana komanda `valter aktiviraj`.
+*   **Vizualna Kontrolna Ploča (TUI):** Implementirano grafičko sučelje koristeći `bubbletea`. Sadrži vizualni prikaz agenata (kućice sa statusima boja) i split-screen logove (Poslovni / Debug).
+*   **Protokol Inicijalnog Sastanka:** Implementirana logika "Genesis" sastanka (`valter sastanak`) kojom se registrira Generalni Direktor i kreira njegov ured (`05_LJUDI`).
+*   **Komunikacijski Most (H-A-H):** Uspostavljen sustav asinkrone komunikacije putem datoteka (`KANAL_UPRAVA.md`). Sustav automatski detektira odgovore korisnika i reagira na njih.
+*   **Dispečer (The Brain):** Implementiran pozadinski proces koji vrti kognitivnu petlju, analizira komunikaciju i delegira zadatke AI agentima dok TUI prikazuje stanje.
+
+### 🔧 MODIFIKACIJE / REVIZIJE
+*   **Optimizacija Tokena (Dijeta):** Drastično smanjena potrošnja tokena. Dispečer sada šalje samo stablo datoteka (`GetDirectoryTree`), a agenti koriste novi alat `read_file` samo ako im trebaju detalji.
+*   **Zaštita od 429 Grešaka:** Implementiran "Sigurnosni ventil" u kernelu. Ako Google API vrati grešku `Quota Exceeded`, sustav automatski ulazi u "Hlađenje" (60 sekundi) umjesto da se ruši.
+*   **Lobotomija Agenta:** Reprogramirana persona Drugar Branimira. Strogo mu je zabranjeno davati prazna obećanja ("Napravit ću to"). Mora izvršiti radnju (alat) prije nego što napiše odgovor.
+
+
+
 ## [1.1.0-BETA] - 13.12.2025.
 
 ### 🏭 USVOJENO / NOVI POGONI
@@ -54,3 +71,6 @@ Format se temelji na principima [Keep a Changelog](https://keepachangelog.com/en
 
 **NAPOMENA ARHIVARA:**
 *Sve izmjene su provedene sukladno VIZIJI I STRATEGIJI (KLASA: 000-01/25-MASTER).*
+
+**NAPOMENA ARHIVARA:**
+*Verzija 2.0.0 predstavlja temeljnu promjenu paradigme. Sustav je sada "živ".*

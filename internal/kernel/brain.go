@@ -4,10 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
-
+ "github.com/Eris-Margeta/sustav-valter/internal/genesis" 
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
 	"github.com/Eris-Margeta/sustav-valter/internal/providers"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
@@ -205,6 +204,16 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 		if !ok { return "", fmt.Errorf("neispravni argumenti za sazovi_kolegij") }
 		return b.RunMeeting(tema)
 		
+	case "hire_agent":
+		roleID, ok := fc.Args["role_id"].(string)
+		if !ok { return "", fmt.Errorf("neispravni argumenti za hire_agent") }
+		
+		// Pozivamo hiring logiku
+		if err := genesis.HireAgent(roleID); err != nil {
+			return fmt.Sprintf("GREŠKA PRI ZAPOŠLJAVANJU: %v", err), nil
+		}
+		return fmt.Sprintf("USPJEH: Agent '%s' je zaposlen. Kreirana je njegova struktura i dosje.", roleID), nil
+
 	case "google_search":
 		query, ok := fc.Args["query"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za google_search") }
@@ -215,7 +224,8 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 			query, 
 			b.Config.AI.Keys.GoogleSearchKey, 
 			b.Config.AI.Keys.GoogleSearchCX,
-		)	default:
+		)	
+	default:
 
 		return "", fmt.Errorf("nepoznat alat: %s", fc.Name)
 	}

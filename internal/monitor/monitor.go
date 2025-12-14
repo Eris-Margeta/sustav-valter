@@ -1,21 +1,19 @@
 package monitor
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
-	"time"
 
-	"github.com/Eris-Margeta/sustav-valter/internal/comms"
-	"github.com/Eris-Margeta/sustav-valter/internal/tools"
+	"gopkg.in/yaml.v3"
 )
 
 // AgentState opisuje što agent trenutno radi
 type AgentState struct {
 	Name   string
 	Role   string
-	Status string // MIROVANJE, KOMUNIKACIJA, RAD, GREŠKA, ALARM
+	Status string // MIROVANJE, KOMUNIKACIJA, RAD
 	Action string
 }
 
@@ -24,99 +22,67 @@ type SystemState struct {
 	Logs   []string
 }
 
+// DosjeStruct za čitanje YAML-a
+type DosjeStruct struct {
+	Identitet struct {
+		Ime string `yaml:"ime"`
+	} `yaml:"identitet"`
+}
+
 func GetCurrentState() SystemState {
 	state := SystemState{
-		Logs: []string{},
+		Logs:   []string{},
+		Agents: []AgentState{},
 	}
 
-	directorFolder := ""
-	entries, err := os.ReadDir("05_LJUDI")
+	// 1. Uvijek dodaj BRANIMIRA (On je poseban, on je Kernel)
+	state.Agents = append(state.Agents, AgentState{
+		Name:   "BRANIMIR",
+		Role:   "UPRAVA (COO)",
+		Status: "RAD", // On uvijek radi (Daemon)
+		Action: "Nadzire operacije...",
+	})
+
+	// 2. Skeniraj mapu 00_SUSTAV/AGENTI za ostale radnike
+	agentsDir := filepath.Join("00_SUSTAV", "AGENTI")
+	entries, err := os.ReadDir(agentsDir)
 	if err == nil {
 		for _, entry := range entries {
-			if entry.IsDir() {
-				directorFolder = entry.Name()
-				break
+			if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
+				continue
 			}
-		}
-	}
 
-	// --- STATUS BRANIMIRA ---
-	branimir := AgentState{Name: "BRANIMIR", Role: "UPRAVA", Status: "MIROVANJE", Action: "Nadzire sustav."}
-	
-	if directorFolder == "" {
-		branimir.Status = "ALARM"
-		branimir.Action = "ČEKA INICIJALNI SASTANAK!"
-		state.Logs = append(state.Logs, fmt.Sprintf("[%s] SYSTEM: Direktor nije identificiran.", time.Now().Format("15:04")))
-	} else {
-		channelPath := filepath.Join("05_LJUDI", directorFolder, "KOMUNIKACIJA", "KANAL_UPRAVA.md")
-		
-		status, err := comms.CheckChannelState(channelPath)
-		if err != nil {
-			branimir.Status = "GREŠKA"
-			branimir.Action = "Greška kanala."
-		} else {
-			switch status {
-			case comms.StatusWaitingForHuman:
-				// Agent je pisao zadnji. Moramo vidjeti ŠTO je napisao.
-				lastMsg, _ := tools.ReadLastAgentMessage(channelPath)
-				
-				if strings.Contains(lastMsg, "[STATUS]") {
-					branimir.Status = "RAD" // Plavo
-					// Izvlačimo tekst statusa ako postoji
-					lines := strings.Split(lastMsg, "\n")
-					for _, l := range lines {
-						if strings.Contains(l, "[STATUS]") {
-							branimir.Action = strings.TrimSpace(strings.Replace(l, "[STATUS]", "", 1))
-							break
-						}
-					}
-				} else if isQuestion(lastMsg) {
-					branimir.Status = "KOMUNIKACIJA" // Žuto
-					branimir.Action = fmt.Sprintf("Čeka tvoj odgovor (%s)", formatName(directorFolder))
-				} else {
-					branimir.Status = "MIROVANJE" // Zeleno (Dao je info, nije hitno)
-					branimir.Action = "Izvještaj podnesen."
+			// Pročitaj DOSJE da dobiješ pravo ime
+			dosjePath := filepath.Join(agentsDir, entry.Name(), "DOSJE.yaml")
+			agentName := strings.ReplaceAll(entry.Name(), "_", " ") // Fallback
+			
+			data, err := os.ReadFile(dosjePath)
+			if err == nil {
+				var dosje DosjeStruct
+				if err := yaml.Unmarshal(data, &dosje); err == nil && dosje.Identitet.Ime != "" {
+					agentName = dosje.Identitet.Ime
 				}
-				
-			case comms.StatusHumanReplied:
-				branimir.Status = "RAD" // Plavo
-				branimir.Action = "Analizira tvoj nalog..."
-			case comms.StatusIdle:
-				branimir.Status = "MIROVANJE"
-				branimir.Action = "Sustav nominalan."
 			}
+
+			// Odredi status (Ovo ćemo kasnije poboljšati čitanjem logova agenta)
+			// Za sada: Ako ima svježih fajlova u ALATI ili MEMORIJA, znači da radi
+			status := "MIROVANJE"
+			action := "Spreman za zadatak."
+
+			// Jednostavna logika statusa:
+			state.Agents = append(state.Agents, AgentState{
+				Name:   strings.ToUpper(agentName),
+				Role:   entry.Name(), // ID Uloge
+				Status: status,
+				Action: action,
+			})
 		}
 	}
-	state.Agents = append(state.Agents, branimir)
 
-	// Ostali agenti (placeholder)
-	state.Agents = append(state.Agents, AgentState{Name: "MILKA", Role: "FINANCIJE", Status: "MIROVANJE", Action: "Arhiva uredna."})
-	state.Agents = append(state.Agents, AgentState{Name: "INŽENJER", Role: "TEHNIKA", Status: "MIROVANJE", Action: "Sustavi nominalni."})
+	// Sortiraj agente po imenu da ne skaču po ekranu
+	sort.Slice(state.Agents, func(i, j int) bool {
+		return state.Agents[i].Name < state.Agents[j].Name
+	})
 
 	return state
-}
-
-func formatName(slug string) string {
-	name := strings.ReplaceAll(slug, "_", " ")
-	// Jednostavna kapitalizacija
-	words := strings.Fields(name)
-	for i, w := range words {
-		if len(w) > 0 {
-			words[i] = strings.ToUpper(w[:1]) + strings.ToLower(w[1:])
-		}
-	}
-	return strings.Join(words, " ")
-}
-
-// Heuristika: Je li poruka pitanje?
-func isQuestion(text string) bool {
-	t := strings.TrimSpace(text)
-	// Provjeravamo upitnik na kraju zadnjih par rečenica
-	if strings.HasSuffix(t, "?") {
-		return true
-	}
-	tLower := strings.ToLower(t)
-	return strings.Contains(tLower, "molim odgovor") || 
-		   strings.Contains(tLower, "što mislite") ||
-		   strings.Contains(tLower, "očekujem upute")
 }

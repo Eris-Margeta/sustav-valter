@@ -7,6 +7,7 @@ func GetGeminiTools() []*genai.Tool {
 	return []*genai.Tool{
 		{
 			FunctionDeclarations: []*genai.FunctionDeclaration{
+
 				{
 					Name:        "write_file",
 					Description: "Kreira ili pregazi tekstualnu datoteku. Koristi za pisanje izvještaja, koda ili bilješki. OBAVEZNO koristi za spremanje novog znanja.",
@@ -62,6 +63,17 @@ func GetGeminiTools() []*genai.Tool {
 							"query": {Type: genai.TypeString, Description: "Upit za pretraživanje (npr. 'Porezna stopa na dohodak 2025 Hrvatska')."},
 						},
 						Required: []string{"query"},
+					},
+				},
+				{
+					Name:        "hire_agent",
+					Description: "Zapošljava novog AI agenta iz kataloga. KORISTITI SAMO UZ ODOBRENJE DIREKTORA. Dostupne uloge: KNJIGOVODA, MARKETING_DIREKTOR, COPYWRITER, HR_VODITELJ, TAJNICA, DEV_BACKEND, DEV_FRONTEND, PRODAJA, ANALITICAR.",
+					Parameters: &genai.Schema{
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"role_id": {Type: genai.TypeString, Description: "ID uloge iz kataloga (npr. 'KNJIGOVODA')."},
+						},
+						Required: []string{"role_id"},
 					},
 				},
 			},

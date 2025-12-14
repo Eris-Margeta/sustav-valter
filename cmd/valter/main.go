@@ -11,6 +11,7 @@ import (
 
 	"github.com/Eris-Margeta/sustav-valter/internal/agents"
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
+	"github.com/Eris-Margeta/sustav-valter/internal/diagnostics" // <--- NOVI IMPORT
 	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
 	"github.com/Eris-Margeta/sustav-valter/internal/kernel"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
@@ -49,9 +50,31 @@ func main() {
 	case "dokumentacija":
 		web.StartServer()
 
+	case "zaposli":
+		if len(os.Args) < 3 {
+			style.Typewriter(style.ValterYellow, ">> KORIŠTENJE: valter zaposli \"IME ULOGE\" [SEKTOR]")
+			fmt.Println("   Primjeri sektora: UPRAVA, FINANCIJE, MARKETING, TEHNIKA")
+			fmt.Println("   Primjer: valter zaposli \"Glavni Knjigovođa\" FINANCIJE")
+			os.Exit(1)
+		}
+		roleName := os.Args[2]
+		sector := "OPCE"
+		if len(os.Args) > 3 {
+			sector = os.Args[3]
+		}
+		
+		if err := genesis.HireAgent(roleName, sector); err != nil {
+			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI ZAPOŠLJAVANJU: %v", err))
+			os.Exit(1)
+		}
+
+	// --- NOVA KOMANDA ---
+	case "test":
+		diagnostics.RunSelfCheck()
+
 	default:
 		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA. PREKID PROTOKOLA.")
-		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak, dokumentacija")
+		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak, dokumentacija, test")
 		os.Exit(1)
 	}
 }
@@ -209,9 +232,11 @@ func printWelcome() {
 	style.Typewriter(style.ValterFaint, "Verzija: 2.1.0-DAEMON")
 	fmt.Println()
 	style.Typewriter(style.ValterGreen, "Komande:")
-	fmt.Println("  valter pokreni [ime]   -> Inicijalizacija tvrtke")
-	fmt.Println("  valter aktiviraj       -> Pokretanje autonomnog rada (Daemon)")
-	fmt.Println("  valter sastanak        -> Razgovor s Upravom")
-	fmt.Println("  valter status          -> Brzi pregled stanja")
-	fmt.Println("  valter dokumentacija   -> Web Arhiv Znanja")
+	fmt.Println("  valter pokreni [ime]      -> Inicijalizacija tvrtke")
+	fmt.Println("  valter aktiviraj          -> Pokretanje autonomnog rada (Daemon)")
+	fmt.Println("  valter sastanak           -> Razgovor s Upravom")
+	fmt.Println("  valter status             -> Brzi pregled stanja")
+	fmt.Println("  valter dokumentacija      -> Web Arhiv Znanja")
+	fmt.Println("  valter zaposli [uloga]    -> Kreiranje novog agenta")
+	fmt.Println("  valter test               -> Dijagnostika sustava")
 }

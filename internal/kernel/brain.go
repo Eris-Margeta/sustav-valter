@@ -208,12 +208,15 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 	case "google_search":
 		query, ok := fc.Args["query"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za google_search") }
-		style.SystemLog("TOOL_CALL", fmt.Sprintf("Google Search pozvan za: '%s'", query))
-		// Ovdje je simulacija, u pravom kodu bi bio poziv API-ja
-		// Ali prompt u Directoru će osigurati da se ovo ne zloupotrebljava ako podaci postoje.
-		return fmt.Sprintf("[SIMULACIJA] Rezultati pretraživanja za '%s':\n1. Zakon o trgovačkim društvima (NN...)\n2. J.d.o.o. se osniva s minimalno 10 EUR temeljnog kapitala.\n3. Troškovi javnog bilježnika su cca 60-100 EUR.\n(Napomena: Agent treba provjeriti lokalne datoteke ako je ovo već istražio).", query), nil
+		
+		// Pozivamo našu novu funkciju s cache-om
+		// Koristimo API ključeve iz konfiguracije
+		return tools.PerformGoogleSearch(
+			query, 
+			b.Config.AI.Keys.GoogleSearchKey, 
+			b.Config.AI.Keys.GoogleSearchCX,
+		)	default:
 
-	default:
 		return "", fmt.Errorf("nepoznat alat: %s", fc.Name)
 	}
 }

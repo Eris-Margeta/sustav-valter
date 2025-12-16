@@ -4,11 +4,7 @@ Situacija je jasna: **Sustav ima veliku volju (energiju), ali mu fali disciplina
 
 Ovaj dokument je temelj za **Verziju 3.1**.
 
-***
 
-[DIRCONTXT_LLM_SNAPSHOT_V1]
-
-<FILE_CONTENT_START ID="NEW_ELABORAT_OPTIMIZACIJA" PATH="ELABORAT-O-POBOLJSANJU-SUSTAVA.md">
 # ELABORAT O POBOLJŠANJU SUSTAVA: "DISCIPLINA I STRUKTURA"
 
 **PREDMET:** Analiza operativnog ciklusa "Genesis" (Prvih 1000 AP)
@@ -111,7 +107,6 @@ Njegov jedini posao bit će:
 Ali za sada, **RJEŠENJE 1 (Routing)** je prioritet da spriječimo Knjigovođu da se bavi Reactom.
 
 *Pripremio: Arhitekt Sustava*
-</FILE_CONTENT_START ID="NEW_ELABORAT_OPTIMIZACIJA">
 
 Slažeš li se s ovim planom?
 Ključno je popraviti `autonomy.go` da Knjigovođa ne dira frontend taskove.

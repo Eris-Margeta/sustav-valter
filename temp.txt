@@ -1,18 +1,31 @@
 Dobar dan, molim te da mi pomogneš u optimizaciji sustava V.A.L.T.E.R. 
 To je sustav kojeg smo isprogramirali u GO langu i koji je fantastičan. Moramo ga pažljivo unaprijediti. 
 
-Molim te da pregledaš cijeli projekt , a posebno elaborat za optimizaciju v 3.2 u project rootu. 
-
-to moramo implementirati danas. 
 
 Prije nego mi šalješ kod molim te da mi pažljvo izrečeš plan, pa ako prihvatim plan slat ćeš mi samo jedan po jedan fajl - čitave fajlove bez izuzimanja sadržaja. 
 
-Budi pažljiv u formatiranju fajlova da mi slučajno ne šalješ zagrade u kojima ja tebi prikazujem file i folder strukturu <FILE_START>  i  <FILE_END> ... 
+Budi pažljiv u formatiranju fajlova da mi NE delimitatore u kojima ja tebi prikazujem file i folder strukturu. 
+
+Ovako ću ti označavati kako svaki fajl počinje i završava:
+<FILE_CONTENT_START ID="F062" PATH="01_UPRAVA/DNEVNI_BRIFING.md">
+# DNEVNI IZVJEŠTAJ RUKOVODITELJA
+Status: Čekanje inicijalizacije...</FILE_CONTENT_END ID="F062">
+
+Molim te da mi ne šalješ
+
+<FILE_CONTENT_START ID .... 
+i 
+</FILE_CONTENT_END ID... 
+
+Samo sadržaj između tih limitatora mi šalji kada apdejtamo fajlove ili stvaramo nove fajlove. 
+
 
 Šalji mi čiste fajlove ispravno formatirane. 
 
 Evo ti inicijalna verzija projekta. 
 
+Molim te obrati pozornost na ELABORAT-OPTIMIZACIJA-V4-5.md gdje su DETALJNE upute o tome kako unaprijediti ovaj projekt na verziju 4-5.md
+Evo kontekst cijelog projekta:
 
 valter pokreni "TEJL j.d.o.o."
 

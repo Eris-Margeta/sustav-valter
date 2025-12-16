@@ -32,6 +32,17 @@ func Live(brain *kernel.Brain, agentID string) {
 		return
 	}
 
+	// --- 1. PROVJERA FAZE (ORKESTRACIJA) ---
+	state := world.GetState()
+	allowed := isAgentAllowedInPhase(agentID, state.Phase)
+	
+	if !allowed {
+		// Agent spava jer nije njegovo vrijeme
+		world.UpdateAgentStatus(identity.Name, identity.RoleID, "ČEKANJE", fmt.Sprintf("Faza: %s", state.Phase))
+		return
+	}
+	// ---------------------------------------
+
 	inboxState, lastMsg := checkInbox(identity)
 	activeTask := checkTasks(identity)
 	
@@ -49,15 +60,12 @@ func Live(brain *kernel.Brain, agentID string) {
 	world.UpdateAgentStatus(identity.Name, identity.RoleID, status, goal)
 
 	// LOGIKA BUĐENJA (Anti-Laziness Patch)
-	// Ako agent nema posla, provjeri je li novi i treba li se javiti šefu.
 	if inboxState != comms.StatusAgentTurn && activeTask == "" {
 		if agentID != "BRANIMIR" {
-			// Provjera: Je li kanal gotovo prazan (samo header)?
 			info, err := os.Stat(identity.ChannelPath)
 			if err == nil && info.Size() < 200 {
-				// Agent se javlja na dužnost
 				if world.SpendEnergy("WRITE") {
-					msg := fmt.Sprintf("Druže Rukovoditelju, agent %s je na položaju. Mape su prazne. Molim radne zadatke (kreirajte task datoteku s mojim imenom).", identity.RoleName)
+					msg := fmt.Sprintf("Druže Rukovoditelju, agent %s je na položaju (Faza: %s). Mape su prazne. Molim radne zadatke.", identity.RoleName, state.Phase)
 					
 					tools.AppendMessageToChannel(
 						identity.ChannelPath,
@@ -72,6 +80,7 @@ func Live(brain *kernel.Brain, agentID string) {
 				}
 			}
 		}
+		// Ako stvarno nema posla, ne troši energiju na Think
 		return 
 	}
 
@@ -87,14 +96,15 @@ func Live(brain *kernel.Brain, agentID string) {
 		userPrompt = fmt.Sprintf("NOVA PORUKA:\n%s\n\nAnaliziraj i odgovori.", lastMsg)
 	} else if activeTask != "" {
 		taskContent, _ := tools.ReadFile(activeTask)
-		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak. OBAVEZNO koristi alate (write_file, run_shell) za stvarni rad.", activeTask, taskContent)
+		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak. OBAVEZNO koristi alate (write_file, lock_file) za stvarni rad.", activeTask, taskContent)
 	}
 
 	monitor.AddActivityLog(fmt.Sprintf("%s: %s", identity.Name, goal))
 	
 	fsTree, _ := tools.GetDirectoryTree(".")
 	
-	response, err := brain.Think(systemPrompt, userPrompt, fsTree)
+	// AŽURIRANO: Šaljemo identity.RoleID kao identifikator za locking
+	response, err := brain.Think(identity.RoleID, systemPrompt, userPrompt, fsTree)
 	if err != nil {
 		style.SystemLog("ERROR", fmt.Sprintf("Brain greška (%s): %v", identity.Name, err))
 		return
@@ -110,6 +120,38 @@ func Live(brain *kernel.Brain, agentID string) {
 			response,
 		)
 		monitor.AddActivityLog(fmt.Sprintf("%s: Odgovorio na poruku.", identity.Name))
+	}
+}
+
+// isAgentAllowedInPhase određuje tko smije raditi u kojoj fazi
+func isAgentAllowedInPhase(agentID, phase string) bool {
+	// Branimir (COO) radi UVIJEK
+	if agentID == "BRANIMIR" {
+		return true
+	}
+
+	switch phase {
+	case world.PhasePlanning:
+		// U planiranju rade samo Arhitekti i Direktori
+		if agentID == "DEV_ARCHITECT" || agentID == "MARKETING_DIREKTOR" {
+			return true
+		}
+		return false // Ostali spavaju
+
+	case world.PhaseExecution:
+		// U izvedbi rade svi radnici, ali ne nužno Arhitekt
+		if agentID == "DEV_ARCHITECT" { return false } 
+		return true
+
+	case world.PhaseReview:
+		// U reviziji radi samo QA
+		if agentID == "QA_ENGINEER" || agentID == "DEV_OPS" {
+			return true
+		}
+		return false
+	
+	default:
+		return true
 	}
 }
 
@@ -142,12 +184,10 @@ func checkInbox(id *AgentIdentity) (comms.ChannelStatus, string) {
 	return status, msg
 }
 
-// checkTasks implementira ROUTING LOGIKU da agenti ne uzimaju tuđe zadatke.
 func checkTasks(id *AgentIdentity) string {
 	parts := strings.Split(id.SectorPath, string(os.PathSeparator))
 	if len(parts) == 0 { return "" }
 	
-	// Gdje tražimo zadatke?
 	candidates := []string{
 		filepath.Join(id.SectorPath, "TASK_LISTE"),
 		filepath.Join(filepath.Dir(id.SectorPath), "TASK_LISTE"),
@@ -157,7 +197,6 @@ func checkTasks(id *AgentIdentity) string {
 	}
 
 	myRoleID := strings.ToUpper(id.RoleID)
-	// Ključne riječi za moju ulogu (npr. DEV_FRONTEND -> [DEV, FRONTEND, WEB])
 	myKeywords := extractKeywords(myRoleID)
 
 	for _, taskDir := range candidates {
@@ -171,35 +210,26 @@ func checkTasks(id *AgentIdentity) string {
 				content := string(contentBytes)
 				filename := strings.ToUpper(entry.Name())
 
-				// 1. Je li zadatak gotov?
 				if strings.Contains(content, "[GOTOVO]") || strings.Contains(content, "Status: Riješeno") {
 					continue
 				}
 
-				// 2. FILTRIRANJE (ROUTING)
-				// Ako sam Branimir (COO), ne uzimam tehničke taskove osim ako me izričito ne traže
 				if myRoleID == "COO" {
 					if strings.Contains(filename, "DEV_") || strings.Contains(filename, "MARKETING_") {
 						continue
 					}
 				}
 
-				// Provjera: Piše li u sadržaju "ZADATAK ZA [NEKI_DRUGI_AGENT]"?
-				// Ako piše ZADATAK ZA [MOJA_ULOGA], uzimam odmah!
 				if strings.Contains(strings.ToUpper(content), "ZADATAK ZA " + myRoleID) {
 					return path
 				}
 
-				// Ako piše ZADATAK ZA [NETKO_DRUGI], preskačem.
-				// Ovo je ključno! Spriječava Knjigovođu da radi Frontend.
 				isForOther := false
 				if strings.Contains(strings.ToUpper(content), "ZADATAK ZA ") {
-					// Ako piše "Zadatak za...", a nije moja uloga, pretpostavljamo da nije za mene
 					isForOther = true 
-					// Ali moramo biti sigurni da nije npr "Zadatak za Developera" a ja sam "Senior Backend Developer"
 					for _, kw := range myKeywords {
 						if strings.Contains(strings.ToUpper(content), kw) {
-							isForOther = false // Ipak je za mene (fuzzy match)
+							isForOther = false 
 							break
 						}
 					}
@@ -208,8 +238,6 @@ func checkTasks(id *AgentIdentity) string {
 					continue
 				}
 
-				// Ako nema eksplicitne dodjele, gledamo ime fajla
-				// Ako ime fajla sadrži moje ključne riječi, uzimam.
 				matchesKeyword := false
 				for _, kw := range myKeywords {
 					if strings.Contains(filename, kw) {
@@ -236,7 +264,6 @@ func extractKeywords(roleID string) []string {
 		keywords = append(keywords, parts...)
 	}
 	
-	// Dodatni sinonimi
 	if strings.Contains(roleID, "FRONTEND") { keywords = append(keywords, "WEB", "UI", "REACT") }
 	if strings.Contains(roleID, "BACKEND") { keywords = append(keywords, "API", "BAZA", "SERVER") }
 	if strings.Contains(roleID, "KNJIGOVODA") { keywords = append(keywords, "FINANCIJE", "RACUN", "PLACE") }

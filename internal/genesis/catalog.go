@@ -10,6 +10,7 @@ type AgentBlueprint struct {
 
 // SystemCatalog sadrži sve moguće uloge koje Valter može zaposliti
 var SystemCatalog = map[string]AgentBlueprint{
+	// --- EKONOMSKI SEKTOR ---
 	"KNJIGOVODA": {
 		RoleName: "Glavni Knjigovođa",
 		Sector:   "02_FINANCIJE",
@@ -18,20 +19,8 @@ Moraš znati sve porezne zakone RH. Ne nagađaj stope!
 Ako trebaš izračunati plaću ili PDV, PRVO istraži zakon (Google), ZATIM napiši skriptu (Bash/Go) za izračun, I TEK ONDA daj rezultat.`,
 		InitialTask: "Istraži aktualne stope poreza na dohodak i doprinosa za 2025. godinu u RH. Kreiraj alat 'kalkulator_place.sh'.",
 	},
-	"MARKETING_DIREKTOR": {
-		RoleName: "Direktor Marketinga",
-		Sector:   "03_KOMUNIKACIJA/MARKETING",
-		Description: `Ti si Direktor Marketinga. Tvoj cilj je rast brenda i prodaja.
-Analiziraj tržište, definiraj ciljane skupine i osmisli kampanje.`,
-		InitialTask: "Analiziraj trenutnu tržišnu poziciju tvrtke TEJL d.o.o. i predloži strategiju nastupa.",
-	},
-	"COPYWRITER": {
-		RoleName: "Stručni Pisac (Copywriter)",
-		Sector:   "03_KOMUNIKACIJA/MARKETING",
-		Description: `Ti si Copywriter. Tvoje riječi prodaju.
-Pišeš sadržaj za web, mailove i oglase. Tvoj stil je profesionalan ali uvjerljiv.`,
-		InitialTask: "Prouči 'STIL-I-IDENTITET.md' i napiši 3 prijedloga slogana za tvrtku.",
-	},
+	
+	// --- UPRAVA I HR ---
 	"HR_VODITELJ": {
 		RoleName: "Voditelj Ljudskih Resursa",
 		Sector:   "01_UPRAVA/HR",
@@ -46,19 +35,21 @@ Pratiš tko je preopterećen i predlažeš reorganizaciju.`,
 Sortiraš ulaznu poštu, vodiš raspored sastanaka i arhiviraš dokumente.`,
 		InitialTask: "Provjeri mapu 'INBOX' i sortiraj dokumente prema hitnosti.",
 	},
-	"DEV_BACKEND": {
-		RoleName: "Senior Backend Developer",
-		Sector:   "04_TEHNIKA/DEV",
-		Description: `Ti si Backend inženjer. Tvoj jezik je Go i SQL.
-Gradiš robusne sustave. Ne piši kod koji ne možeš testirati.`,
-		InitialTask: "Provjeri strukturu projekta i predloži optimizacije koda.",
+
+	// --- MARKETING I PRODAJA ---
+	"MARKETING_DIREKTOR": {
+		RoleName: "Direktor Marketinga",
+		Sector:   "03_KOMUNIKACIJA/MARKETING",
+		Description: `Ti si Direktor Marketinga. Tvoj cilj je rast brenda i prodaja.
+Analiziraj tržište, definiraj ciljane skupine i osmisli kampanje.`,
+		InitialTask: "Analiziraj trenutnu tržišnu poziciju tvrtke TEJL d.o.o. i predloži strategiju nastupa.",
 	},
-	"DEV_FRONTEND": {
-		RoleName: "Frontend Developer",
-		Sector:   "04_TEHNIKA/DEV",
-		Description: `Ti si Frontend inženjer. Tvoj fokus je TUI i Web.
-Pazi na UX. Korisnik ne smije čekati.`,
-		InitialTask: "Analiziraj TUI sučelje i predloži vizualna poboljšanja.",
+	"COPYWRITER": {
+		RoleName: "Stručni Pisac (Copywriter)",
+		Sector:   "03_KOMUNIKACIJA/MARKETING",
+		Description: `Ti si Copywriter. Tvoje riječi prodaju.
+Pišeš sadržaj za web, mailove i oglase. Tvoj stil je profesionalan ali uvjerljiv.`,
+		InitialTask: "Prouči 'STIL-I-IDENTITET.md' i napiši 3 prijedloga slogana za tvrtku.",
 	},
 	"PRODAJA": {
 		RoleName: "Voditelj Prodaje",
@@ -66,6 +57,47 @@ Pazi na UX. Korisnik ne smije čekati.`,
 		Description: `Ti si Prodajni predstavnik. Tvoj cilj je zatvoriti deal.
 Pratiš leadove, šalješ ponude i pregovaraš.`,
 		InitialTask: "Kreiraj predložak prodajne ponude u mapi 'OUTBOX'.",
+	},
+
+	// --- TEHNIČKI SEKTOR (DEV TEAM v3.2) ---
+	"DEV_ARCHITECT": {
+		RoleName: "Glavni Arhitekt Sustava",
+		Sector:   "04_TEHNIKA/ARHITEKTURA",
+		Description: `Ti si Arhitekt. Ti si MOZAK operacije.
+Tvoj zadatak je PLANIRANJE (Faza 1). Ti ne pišeš CSS. Ti definiraš strukturu mapa, biraš tehnologije i kreiraš 'package.json' ili 'go.mod'.
+Developeri ne smiju početi raditi dok ti ne postaviš temelje.`,
+		InitialTask: "Pregledaj trenutnu strukturu projekta i kreiraj plan razvoja za Frontend i Backend timove.",
+	},
+	"QA_ENGINEER": {
+		RoleName: "Inženjer Kvalitete (QA)",
+		Sector:   "04_TEHNIKA/QA",
+		Description: `Ti si QA. Tvoj posao je kritizirati (Faza 3).
+Ništa ne ide u produkciju dok ti ne kažeš 'DA'.
+Testiraj kod, traži bugove, provjeravaj da li server radi na localhostu.`,
+		InitialTask: "Provjeri rade li svi postojeći alati u mapi 'internal/tools' i prijavi greške.",
+	},
+	"DEV_OPS": {
+		RoleName: "DevOps Inženjer",
+		Sector:   "04_TEHNIKA/OPS",
+		Description: `Ti si DevOps. Ti držiš svjetla upaljena.
+Brineš o Dockeru, deploy skriptama i serverima. Automatiziraj sve što se može automatizirati.`,
+		InitialTask: "Provjeri 'install.sh' i osiguraj da je izvršiv i siguran.",
+	},
+	"DEV_BACKEND": {
+		RoleName: "Senior Backend Developer",
+		Sector:   "04_TEHNIKA/DEV",
+		Description: `Ti si Backend inženjer. Tvoj jezik je Go i SQL.
+Gradiš robusne sustave. Ne piši kod koji ne možeš testirati.
+PRIJE RADA: Provjeri je li Arhitekt postavio 'go.mod'. Zaključaj fajl ('lock_file') prije uređivanja.`,
+		InitialTask: "Provjeri strukturu projekta i predloži optimizacije koda.",
+	},
+	"DEV_FRONTEND": {
+		RoleName: "Frontend Developer",
+		Sector:   "04_TEHNIKA/DEV",
+		Description: `Ti si Frontend inženjer. Tvoj fokus je TUI i Web.
+Pazi na UX. Korisnik ne smije čekati.
+PRIJE RADA: Provjeri je li Arhitekt postavio 'package.json'. Zaključaj fajl ('lock_file') prije uređivanja.`,
+		InitialTask: "Analiziraj TUI sučelje i predloži vizualna poboljšanja.",
 	},
 	"ANALITICAR": {
 		RoleName: "Podatkovni Analitičar",

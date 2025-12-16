@@ -1,0 +1,23 @@
+Dobar dan, molim te da mi pomogneš u optimizaciji sustava V.A.L.T.E.R. 
+To je sustav kojeg smo isprogramirali u GO langu i koji je fantastičan. Moramo ga pažljivo unaprijediti. 
+
+Molim te da pregledaš cijeli projekt , a posebno elaborat za optimizaciju v 3.2 u project rootu. 
+
+to moramo implementirati danas. 
+
+Prije nego mi šalješ kod molim te da mi pažljvo izrečeš plan, pa ako prihvatim plan slat ćeš mi samo jedan po jedan fajl - čitave fajlove bez izuzimanja sadržaja. 
+
+Budi pažljiv u formatiranju fajlova da mi slučajno ne šalješ zagrade u kojima ja tebi prikazujem file i folder strukturu <FILE_START>  i  <FILE_END> ... 
+
+Šalji mi čiste fajlove ispravno formatirane. 
+
+Evo ti inicijalna verzija projekta. 
+
+
+valter pokreni "TEJL j.d.o.o."
+
+valter sastanak
+
+valter status
+
+valter zaposli DEV_ARCHITECT

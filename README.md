@@ -1,38 +1,31 @@
-Here is the complete, updated `README.md`:
-
-```markdown
-# SUSTAV V.A.L.T.E.R. v3.0
+# SUSTAV V.A.L.T.E.R. v4.0
 
 **(Višenamjenski Automatizirani Logističko-Tehnološki Elektronički Rukovoditelj)**
 
 > **POGON:** TEJL - Tvornica Elektroničkih Jedinica i Logike
 > **SEKTOR:** Kibernetika i Automatizacija
-> **ARHITEKTURA:** Living Engine (Autonomna Simulacija)
-> **VERZIJA:** 3.0.0
-> **STATUS:** ŽIV
+> **ARHITEKTURA:** Living Engine + Orchestration Matrix
+> **VERZIJA:** 4.0.0 (Command Center Update)
+> **STATUS:** ŽIV I DISCIPLINIRAN
 
 ---
 
-## 🧬 ŠTO JE V.A.L.T.E.R. v3.0?
+## 🧬 ŠTO JE V.A.L.T.E.R.?
 
-VALTER više nije "chatbot" niti "alat" koji čeka vaše naredbe.
-**VALTER je digitalni organizam.**
+VALTER je **digitalni operativni centar**.
+U verziji 4.0, sustav je evoluirao iz "autonomne simulacije" u **orkestrirani pogon**. Agenti više ne rade kaotično; oni slijede stroge operativne faze, poštuju hijerarhiju i koriste napredne alate za suradnju.
 
-U verziji 3.0, sustav je prešao s *reaktivne* (čekam poruku) na *proaktivnu* (tražim posao) arhitekturu.
-
-### Ključne promjene:
-1.  **Energija (Action Points):** Sustav ima dnevni energetski budžet (default: 1000 AP). Svaka misao, čitanje datoteke ili pretraga interneta troši energiju. Kad energije nestane, sustav spava do sutra.
-2.  **Otkucaj Srca (Game Loop):** Jezgra sustava se vrti u beskonačnoj petlji. Svakih 10 sekundi agenti dobivaju priliku za djelovanje.
-3.  **Maslowljeva Piramida Robota:** Agenti donose odluke na temelju prioriteta:
-    *   🔴 **HITNO:** Odgovori na direktnu poruku direktora.
-    *   🔵 **DUŽNOST:** Obavi zadatke iz mape `TASK_LISTE`.
-    *   🟢 **RAST:** Ako nemaš posla, samostalno istražuj, uči i optimiziraj sustav (dok ima energije).
+### Ključne inovacije v4.0:
+1.  **Komandni Most (TUI):** Potpuno novo interaktivno sučelje s tabovima. Više ne morate uređivati tekstualne datoteke da biste razgovarali s agentima.
+2.  **Orkestracija Faza:** Sustav radi u ciklusima: **PLANIRANJE** -> **IZVEDBA** -> **REVIZIJA**. Agenti spavaju ako nije njihova faza (npr. Frontend Dev ne dira kod dok Arhitekt planira).
+3.  **Zaključavanje Resursa:** Dva agenta više ne mogu istovremeno uređivati isti fajl. Uveden je `lock_file` mehanizam.
+4.  **Ekonomija Energije:** Svaka akcija (misao, pretraga, pisanje) troši AP (Action Points). Kad budžet presuši, pogon staje do sutra.
 
 ---
 
 ## 🔑 PREDUVJETI ZA POGON
 
-Da bi sustav funkcionirao (vidio, mislio i pamtio), **MORATE** definirati varijable okoline u vašem `.zshrc` ili `.bashrc`. Bez ovoga agenti su lobotomizirani.
+Da bi sustav funkcionirao (vidio, mislio i pamtio), **MORATE** definirati varijable okoline u vašem `.zshrc` ili `.bashrc`.
 
 ### 1. Mozak (Google Gemini)
 *   Izvor: [Google AI Studio](https://aistudio.google.com/)
@@ -52,8 +45,6 @@ Bez ovoga agenti ne mogu samostalno istraživati zakone ni tržište.
 
 ## 🚀 PROTOKOL LANSIRANJA
 
-Slijedite ove korake točno ovim redoslijedom.
-
 ### KORAK 1: Instalacija
 Kompajlira binarni zapis i sprema ga u sistemsku putanju.
 ```bash
@@ -67,52 +58,76 @@ Kreira strukturu tvrtke (TFS), mape i konfiguraciju.
 valter pokreni "TEJL d.o.o."
 ```
 
-### KORAK 3: Glavni Pogon (SIMULACIJA)
-Ovo pokreće "Život". **Ovaj terminal držite otvorenim.**
-Ovdje ćete vidjeti status agenata i potrošnju energije u realnom vremenu.
+### KORAK 3: Bootstrap (Zapošljavanje Arhitekta)
+Budući da sustav kreće u fazi **PLANIRANJA**, morate zaposliti nekoga tko smije raditi u toj fazi (inače će sustav stajati).
+```bash
+valter zaposli DEV_ARCHITECT
+```
+
+### KORAK 4: Glavni Pogon (KOMANDNI MOST)
+Ovo pokreće interaktivno sučelje.
 ```bash
 valter aktiviraj
 ```
 
 ---
 
-## 🕹️ UPRAVLJAČKA KONZOLA
+## 🕹️ KORIŠTENJE KOMANDNOG MOSTA (TUI)
 
-Dok simulacija (`aktiviraj`) radi u jednom prozoru, koristite **novi terminal** za interakciju:
+Novo sučelje se kontrolira tipkovnicom. Miš nije potreban.
+
+### Navigacija
+*   `F1` - **NADZOR (Overwatch):** Pregled statusa agenata, energije i sistemskih logova.
+*   `F2` - **KOMUNIKACIJA (Comm-Link):** Direktni chat s agentima.
+*   `F3` - **IZVJEŠĆA (Intel):** Preglednik generiranih dokumenata i zadataka.
+*   `TAB` - Kruženje kroz tabove.
+*   `CTRL+C` - Gašenje sustava.
+
+### Tab F2: Komunikacija
+Ovo je glavna konzola za izdavanje naredbi.
+1.  Koristite `UP` i `DOWN` strelice za odabir agenta s lijeve strane (npr. `BRANIMIR` ili `DEV_ARCHITECT`).
+2.  Desni prozor prikazuje povijest razgovora.
+3.  Upišite naredbu u donje polje i pritisnite `ENTER`.
+
+**Primjer naredbe:**
+> *"Druže Arhitekte, kreiraj plan za izradu web stranice u Reactu."*
+
+### Tab F3: Izvješća
+Ovdje možete čitati dokumente koje su agenti stvorili bez izlaska u terminal.
+1.  Odaberite datoteku strelicama.
+2.  Pritisnite `ENTER` za prikaz sadržaja.
+3.  Pritisnite `ESC` za povratak na listu.
+
+---
+
+## ⚙️ MEHANIKA SUSTAVA (ISPOD HAUBE)
+
+### 1. Faze Rada
+Sustav automatski upravlja tranzicijom, ali dobro je znati pravila:
+*   **PLANIRANJE:** Rade samo `BRANIMIR`, `MARKETING_DIREKTOR` i `DEV_ARCHITECT`. Cilj: Napuniti mapu `TASK_LISTE`.
+*   **IZVEDBA:** Rade svi "šljakeri" (`DEV_BACKEND`, `DEV_FRONTEND`, `KNJIGOVODA`). Prije rada moraju zaključati datoteku (`lock_file`).
+*   **REVIZIJA:** Radi `QA_ENGINEER`. Provjerava kvalitetu prije zatvaranja ciklusa.
+
+### 2. Hijerarhija Datoteka
+*   `00_SUSTAV/` - Mozak, Logovi, Stanje svijeta.
+*   `01_UPRAVA/` - Sektor za direktore i HR.
+*   `04_TEHNIKA/` - Sektor za kod (Dev Team).
+*   `05_LJUDI/` - Vaš ured.
+
+---
+
+## 📜 STARE (CLI) KOMANDE
+
+Iako je TUI (`valter aktiviraj`) sada glavni način rada, stare komande i dalje rade:
 
 | Komanda | Opis |
 | :--- | :--- |
-| `valter status` | Prikazuje preostalu energiju (AP) i broj aktivnih agenata. |
-| `valter sastanak` | **Direktna intervencija.** Chat s Upravom (Drug Branimir). Koristite ovo za izdavanje novih strateških naredbi. |
-| `valter zaposli "ULOGA"` | Ručno zapošljavanje novog agenta (npr. `valter zaposli KNJIGOVODA`). |
-| `valter dokumentacija` | Pokreće lokalni web server s uputama i arhitekturom. |
-| `valter test` | Dijagnostika sustava (provjera ključeva). |
+| `valter status` | Brzi tekstualni ispis stanja (Energija, Faza, Lockovi). |
+| `valter zaposli "ULOGA"` | Ručno zapošljavanje (npr. `PRODAJA`, `QA_ENGINEER`). |
+| `valter sastanak` | Legacy chat mod (koristite F2 u TUI umjesto ovoga). |
+| `valter dokumentacija` | Pokreće lokalni web server s uputama. |
+| `valter test` | Dijagnostika API ključeva. |
 
 ---
 
-## 🧠 KAKO RADITI S VALTEROM? (H-A-H PROTOKOL)
-
-Više ne morate mikromanagirati agente.
-
-1.  **Dajte cilj:** Putem `valter sastanak` recite Branimiru: *"Želim da napravimo web stranicu."*
-2.  **Gledajte:** Branimir će (ako ima energije) kreirati zadatak u `TASK_LISTE`.
-3.  **Proaktivnost:** Agent `DEV_FRONTEND` (ili tko je već zadužen) će uočiti zadatak u idućem ciklusu, početi ga rješavati, trošiti energiju i pisati kod.
-4.  **Izvještaj:** Kad je gotovo, agent će vas obavijestiti.
-
-Ako agenti potroše svu energiju (1000/1000 AP), stat će s radom. To je normalno. Odmorite se i vi.
-
----
-
-## 📂 STRUKTURA SVIJETA
-
-*   `00_SUSTAV/` - Sistemske datoteke.
-    *   `CACHE/world_state.json` - Stanje simulacije i energije.
-    *   `LOGOVI/` - Dnevnik rada.
-    *   `AGENTI/` - Umovi i memorija svakog radnika.
-*   `01_UPRAVA/` do `04_TEHNIKA/` - Radni prostori sektora.
-*   `05_LJUDI/` - Vaš ured. Ovdje sustav ostavlja poruke za vas.
-
----
-
-*© 2025 TEJL d.o.o. - Sva prava pridržana po Zakonu o samoupravnim digitalnim dobrima.*
-```
+*© 2025 TEJL d.o.o. - Smrt fašizmu, sloboda narodu.*

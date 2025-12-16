@@ -74,7 +74,9 @@ Odaberi sljedeći korak (pozovi alat ili daj komentar).
 					fc := part.FunctionCall
 					style.SystemLog("SUB-ACTION", fmt.Sprintf("%s", fc.Name))
 
-					result, err := b.executeTool(fc)
+					// POPRAVAK: Dodan ID "KOLEGIJ" kao drugi argument
+					result, err := b.executeTool(fc, "KOLEGIJ")
+					
 					if err != nil {
 						result = fmt.Sprintf("GREŠKA: %v", err)
 						style.SystemLog("SUB-ERROR", result)

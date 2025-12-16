@@ -44,6 +44,28 @@ func GetGeminiTools() []*genai.Tool {
 					},
 				},
 				{
+					Name:        "lock_file",
+					Description: "ZAKLJUČAVA datoteku za tvoju upotrebu. Koristi ovo PRIJE nego počneš uređivati važan kod da spriječiš druge agente da ga diraju.",
+					Parameters: &genai.Schema{
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"path": {Type: genai.TypeString, Description: "Putanja datoteke koju želiš rezervirati."},
+						},
+						Required: []string{"path"},
+					},
+				},
+				{
+					Name:        "unlock_file",
+					Description: "OTKLJUČAVA datoteku. Koristi ovo ODMAH nakon što završiš s uređivanjem.",
+					Parameters: &genai.Schema{
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"path": {Type: genai.TypeString, Description: "Putanja datoteke."},
+						},
+						Required: []string{"path"},
+					},
+				},
+				{
 					Name:        "run_shell_command",
 					Description: "Izvršava bash komandu u terminalu. OPREZ: Koristi samo za čitanje (ls, cat, grep) ili pokretanje vlastitih skripti.",
 					Parameters: &genai.Schema{

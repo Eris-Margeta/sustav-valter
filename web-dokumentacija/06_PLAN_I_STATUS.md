@@ -2,41 +2,56 @@
 
 **OBJEKT:** Repozitorij Izvornog Koda
 **ODGOVORNA OSOBA:** Glavni Arhitekt
-**STATUS PROJEKTA:** OPERATIVAN (FAZA 4: ŽIVOT I DISCIPLINA)
-**VERZIJA SUSTAVA:** 3.1.0
+**STATUS PROJEKTA:** OPERATIVAN (FAZA 5: ORKESTRACIJA I KOMANDA)
+**VERZIJA SUSTAVA:** 4.0.0 (Command Center Update)
 
 ---
 
 ## 🏗️ TRENUTNI STATUS
 
-Sustav je prošao kroz potpunu **metamorfozu jezgre**.
-Više ne koristimo "Event-Driven" arhitekturu (čekanje poruke). Sustav je sada **"Energy-Driven Simulation"**.
-Agenti su živi, imaju budžet akcija (AP) i autonomno traže posao.
+Sustav je evoluirao iz "autonomne simulacije" u **"Orkestrirani Pogon"**.
+Više nemamo kaos gdje svi rade sve. Uveli smo stroge **Faze (Phasing)** i **Zaključavanje resursa (Resource Locking)**.
 
-U posljednjoj iteraciji (v3.1) fokus je stavljen na **usmjeravanje te energije** kako bi se spriječio kaos (npr. Knjigovođa koji pokušava programirati).
+Također, korisničko sučelje (TUI) je potpuno redizajnirano. Više nije samo pasivni ekran ("Akvarij"), već interaktivni **Komandni Most** s tabovima i direktnom kontrolom agenata.
 
 ### ✅ ZAVRŠENO (DONE)
-*   [x] **Game Loop Engine:** Zamjena `dispatchera` s beskonačnom petljom koja "kuca" svakih 10 sekundi.
-*   [x] **Ekonomija Energije (AP):** Svaka misao, čitanje i pisanje troši resurse. Kad je budžet 0, sustav spava.
-*   [x] **Maslowljeva Piramida Robota:** Agenti prioritetiziraju: 1. Poruke, 2. Zadatre, 3. Samostalni rast.
-*   [x] **Task Routing (v3.1):** Implementirana logika da agenti ignoriraju zadatke koji nisu naslovljeni na njihovu ulogu (Rješenje za "Cross-Contamination").
-*   [x] **Novi Alati:** Dodan `move_file` za arhiviranje i organizaciju.
-*   [x] **Vizualizacija:** TUI sada prikazuje Energy Bar i trenutni status svakog agenta u realnom vremenu.
+
+#### Backend (Jezgra v3.2)
+*   [x] **File Locking Mehanizam:** Agenti moraju pozvati `lock_file` prije pisanja. Ako je zauzeto, čekaju.
+*   [x] **Faze Projekta:** Sustav prepoznaje faze `PLANIRANJE`, `IZVEDBA` i `REVIZIJA`.
+*   [x] **Uvjetna Autonomija:** Agenti spavaju ako nije njihova faza (npr. Frontend Dev ne radi dok je faza Planiranje).
+*   [x] **Nove Uloge:** U katalog dodani `DEV_ARCHITECT`, `QA_ENGINEER` i `DEV_OPS`.
+
+#### Frontend (TUI v4.0)
+*   [x] **Tabbed Interface:** Implementirana navigacija (`F1: Nadzor`, `F2: Komunikacija`, `F3: Izvješća`).
+*   [x] **Interaktivni Chat:** Slanje naredbi agentima izravno iz terminala (bez ručnog uređivanja fajlova).
+*   [x] **Visual Feedback:** Prikaz zaključanih datoteka i trenutne faze u zaglavlju.
+*   [x] **Intel Viewer:** Preglednik generiranih izvještaja unutar aplikacije.
 
 ---
 
 ## 🔥 AKTIVNI RADNI NALOZI (TODO)
 
-Iako je sustav živ, još uvijek je "mlad" i neiskusan.
+Sustav je tehnički spreman, sada ga treba "naučiti" poslu kroz praksu.
 
-*   [ ] **Infrastruktura Projekata:** Agenti kreiraju `App.js` prije `package.json`. Potrebno je implementirati "Tech Lead" logiku ili check-liste prije kodiranja.
-*   [ ] **Arhiviranje:** Mape `TASK_LISTE` se brzo pune. Agenti trebaju naučiti sami pospremiti gotove zadatke u `ARHIVA/`.
-*   [ ] **QA Agent:** Uvođenje role `VODITELJ_KVALITETE` koji će provjeravati radi li kod koji su napisali juniori.
-*   [ ] **Dugoročna Memorija:** Implementacija `knowledge_base.json` gdje agenti zapisuju što su naučili iz grešaka, da ih ne ponavljaju sutra.
+*   [ ] **Tranzicijska Logika:** Trenutno prijelaz iz `PLANIRANJA` u `IZVEDBU` okida automatski, ali prijelaz u `REVIZIJU` još uvijek zahtijeva ljudsku (ili Branimirovu) intervenciju. Potrebno je definirati kriterije za "Kraj Izvedbe".
+*   [ ] **Dugoročna Memorija:** Agenti i dalje zaboravljaju naučene lekcije nakon restarta (osim ako ih ne zapišu u fajl). Implementirati `knowledge_base.json`.
+*   [ ] **Sleep Mode:** Implementirati stvarnu hibernaciju procesa tijekom noći radi uštede API troškova.
 
 ---
 
 ## 📅 POVIJEST PROMJENA (CHANGELOG)
+
+### [4.0.0] - 16.12.2025. - "COMMAND CENTER"
+*   **Redizajn TUI-a:** Prijelaz na `bubbletea/bubbles` komponente.
+*   **Interaktivnost:** Dodana podrška za tipkovnicu (Input polja, Enter za slanje).
+*   **Bugfix:** Riješen problem s duplim agentima ("Branimir" vs "BRANIMIR") i nepronalaskom kanala.
+
+### [3.2.0] - 16.12.2025. - "ORKESTRACIJA"
+*   **Engine Update:** Uveden `WorldState.Phase` i `WorldState.Locks`.
+*   **Novi Alati:** `lock_file`, `unlock_file`.
+*   **Agent Logic:** Agenti provjeravaju fazu prije buđenja.
+*   **Kernel:** `Brain.Think` sada prima ID agenta za potrebe autorizacije nad datotekama.
 
 ### [3.1.0] - 16.12.2025. - "DISCIPLINA I STRUKTURA"
 *   **Popravak Curenja Energije:** Naplata energije sada se vrši za svaki korak razmišljanja (`Think`), a ne samo za ulazak u funkciju.

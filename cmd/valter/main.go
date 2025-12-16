@@ -55,7 +55,7 @@ func main() {
 	case "zaposli":
 		if len(os.Args) < 3 {
 			style.Typewriter(style.ValterYellow, ">> KORIŠTENJE: valter zaposli \"ID_ULOGE\"")
-			fmt.Println("   Primjeri: KNJIGOVODA, MARKETING_DIREKTOR, PRODAJA, DEV_BACKEND")
+			fmt.Println("   Primjeri: KNJIGOVODA, MARKETING_DIREKTOR, PRODAJA, DEV_BACKEND, DEV_ARCHITECT")
 			os.Exit(1)
 		}
 		roleID := os.Args[2]
@@ -100,7 +100,7 @@ func runDaemon() {
 }
 
 func runStatus() {
-	style.Header("STATUS SUSTAVA (V3)")
+	style.Header("STATUS SUSTAVA (V3.2)")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -114,8 +114,10 @@ func runStatus() {
 
 	style.Typewriter(style.ValterGreen, ">> Sustav nominalan.")
 	fmt.Printf("   Organizacija:   %s\n", cfg.Identity.CompanyName)
+	fmt.Printf("   Faza:           %s\n", state.Phase)
 	fmt.Printf("   Energija:       %d / %d AP\n", state.Energy.CurrentAP, state.Energy.MaxAP)
 	fmt.Printf("   Aktivni Agenti: %d\n", len(state.Agents))
+	fmt.Printf("   Zaključane Datoteke: %d\n", len(state.Locks))
 	
 	fmt.Println()
 	style.Typewriter(style.ValterFaint, "Za Live prikaz pokrenite: 'valter aktiviraj'")
@@ -157,7 +159,8 @@ func runMeeting() {
 		// Koristimo legacy prompt za chat uživo (jer brain.Think to očekuje)
 		systemPrompt := "TI SI BRANIMIR. TVOJA ZADAĆA JE IZVRŠAVATI NAREDBE DIREKTORA. BUDI KRATAK I PRECIZAN."
 		
-		answer, err := brain.Think(systemPrompt, userInput, contextData)
+		// POPRAVAK: Dodan ID "BRANIMIR"
+		answer, err := brain.Think("BRANIMIR", systemPrompt, userInput, contextData)
 		if err != nil {
 			fmt.Printf("Greška: %v\n", err)
 			continue
@@ -212,8 +215,8 @@ ODGOVOR (%s):
 }
 
 func printWelcome() {
-	style.Header("SUSTAV V.A.L.T.E.R. v3.0")
-	style.Typewriter(style.ValterCyan, "Living Engine Architecture")
+	style.Header("SUSTAV V.A.L.T.E.R. v3.2")
+	style.Typewriter(style.ValterCyan, "Living Engine Architecture (Orchestration)")
 	fmt.Println()
 	fmt.Println("  valter pokreni [ime]      -> Inicijalizacija")
 	fmt.Println("  valter aktiviraj          -> POKRETANJE SIMULACIJE (DAEMON)")

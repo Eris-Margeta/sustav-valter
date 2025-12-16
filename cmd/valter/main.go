@@ -14,6 +14,7 @@ import (
 	"github.com/Eris-Margeta/sustav-valter/internal/diagnostics"
 	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
 	"github.com/Eris-Margeta/sustav-valter/internal/kernel"
+	"github.com/Eris-Margeta/sustav-valter/internal/monitor" // Import monitora
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
 	"github.com/Eris-Margeta/sustav-valter/internal/tools"
 	"github.com/Eris-Margeta/sustav-valter/internal/tui"
@@ -59,7 +60,6 @@ func main() {
 		}
 		roleID := os.Args[2]
 		
-		// FIX: HireAgent sada prima samo ID uloge, jer sektor čita iz Kataloga
 		if err := genesis.HireAgent(roleID); err != nil {
 			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI ZAPOŠLJAVANJU: %v", err))
 			os.Exit(1)
@@ -83,7 +83,16 @@ func runGenesis(name string) {
 }
 
 func runDaemon() {
+	// 1. Inicijalizacija Loggera (Bitno za perzistenciju)
+	if err := monitor.InitLogger(); err != nil {
+		// Samo upozorenje, ne prekidamo rad (možda nema write permissions)
+		style.Typewriter(style.ValterRed, fmt.Sprintf(">> LOG ERROR: %v", err))
+	}
+
+	// 2. Start Dispečera (Mozak)
 	go kernel.StartDispatcher()
+
+	// 3. Start TUI (Tijelo)
 	if err := tui.Start(); err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> FATAL ERROR U TUI SUSTAVU: %v", err))
 		os.Exit(1)

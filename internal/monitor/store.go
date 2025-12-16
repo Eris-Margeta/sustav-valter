@@ -11,8 +11,8 @@ import (
 // Globalno spremište logova (Thread-safe)
 var (
 	logMutex     sync.RWMutex
-	debugLogs    []string // Za TUI (samo zadnjih 50)
-	activityLogs []string // Za TUI (samo zadnjih 50)
+	debugLogs    []string // Za TUI
+	activityLogs []string // Za TUI
 	
 	// Putanje do log datoteka
 	logDir       = filepath.Join("00_SUSTAV", "LOGOVI")
@@ -20,11 +20,12 @@ var (
 	workLogPath  = filepath.Join("00_SUSTAV", "LOGOVI", "dnevnik_rada.md")
 )
 
-const MaxLogHistory = 100 // Povećali smo buffer za TUI
+const MaxLogHistory = 100
 
-func init() {
-	// Osiguraj da direktorij postoji
-	_ = os.MkdirAll(logDir, 0755)
+// InitLogger inicijalizira sustav za logiranje.
+// Poziva se iz main.go nakon što smo sigurni da smo u rootu tvrtke.
+func InitLogger() error {
+	return os.MkdirAll(logDir, 0755)
 }
 
 // AddDebugLog dodaje tehnički log i piše ga na disk
@@ -43,6 +44,7 @@ func AddDebugLog(tag, message string) {
 	}
 
 	// 2. Zapiši na disk (Real-time append)
+	// Koristimo O_APPEND|O_CREATE|O_WRONLY da ne pregazimo stari log
 	f, err := os.OpenFile(debugLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err == nil {
 		defer f.Close()
@@ -70,7 +72,7 @@ func AddActivityLog(message string) {
 	f, err := os.OpenFile(workLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err == nil {
 		defer f.Close()
-		// Markdown format za dnevnik rada
+		// Markdown format za dnevnik rada (da bude čitljivo menadžmentu)
 		fileEntry := fmt.Sprintf("- **[%s %s]** %s\n", date, timestamp, message)
 		f.WriteString(fileEntry)
 	}
@@ -81,7 +83,7 @@ func GetRecentLogs() ([]string, []string) {
 	logMutex.RLock()
 	defer logMutex.RUnlock()
 
-	// Kopiramo sliceve da izbjegnemo race condition
+	// Kopiramo sliceve da izbjegnemo race condition prilikom renderiranja UI-a
 	debugCopy := make([]string, len(debugLogs))
 	copy(debugCopy, debugLogs)
 

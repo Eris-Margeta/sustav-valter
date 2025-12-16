@@ -15,7 +15,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Struktura za čitanje dosjea agenta kako bismo saznali gdje mu je kanal i tko je on
 type AgentDosje struct {
 	Identitet struct {
 		Ime    string `yaml:"ime"`
@@ -24,27 +23,24 @@ type AgentDosje struct {
 	Prompt string `yaml:"prompt"`
 }
 
-// StartDispatcher pokreće glavnu petlju za obradu poruka svih agenata.
 func StartDispatcher() {
-	// 1. Inicijalizacija Mozga
 	brain, err := InitializeBrain()
 	if err != nil {
 		style.SystemLog("DISPATCHER", fmt.Sprintf("FATAL: Ne mogu inicijalizirati mozak: %v", err))
 		return
 	}
 
-	style.SystemLog("DISPATCHER", "Sustav za obradu poruka aktivan (Multi-Agent).")
+	style.SystemLog("DISPATCHER", "Sustav za obradu poruka aktivan (Multi-Agent V2).")
 	monitor.AddActivityLog("Sustav Valter (Daemon) aktiviran.")
 
-	// Glavna petlja (Ticker 10s)
-	ticker := time.NewTicker(10 * time.Second)
+	ticker := time.NewTicker(5 * time.Second) // Ubrzali smo tick na 5s za bolju reakciju
 	for range ticker.C {
 		processAllChannels(brain)
 	}
 }
 
 func processAllChannels(brain *Brain) {
-	// 1. Identifikacija Direktora (Korisnika)
+	// 1. Identifikacija Direktora
 	directorFolder := ""
 	entries, err := os.ReadDir("05_LJUDI")
 	if err == nil {
@@ -57,21 +53,17 @@ func processAllChannels(brain *Brain) {
 	}
 	
 	if directorFolder == "" {
-		return // Nema direktora, nema rada
+		return
 	}
 	directorName := formatName(directorFolder)
 
-	// ---------------------------------------------------------
-	// A) OBRADA UPRAVE (Drug Branimir) - Primarni Kanal
-	// ---------------------------------------------------------
+	// A) BRANIMIR (UPRAVA)
 	branimirChannel := filepath.Join("05_LJUDI", directorFolder, "KOMUNIKACIJA", "KANAL_UPRAVA.md")
 	branimirPrompt := agents.GetDirectorSystemPrompt(brain.Config.Identity.CompanyName)
 	
 	processSingleChannel(brain, "Branimir", "Uprava", branimirChannel, branimirPrompt, directorName)
 
-	// ---------------------------------------------------------
-	// B) OBRADA OSTALIH AGENATA (Dinamički)
-	// ---------------------------------------------------------
+	// B) OSTALI AGENTI
 	agentsDir := filepath.Join("00_SUSTAV", "AGENTI")
 	agentEntries, err := os.ReadDir(agentsDir)
 	if err != nil {
@@ -86,7 +78,6 @@ func processAllChannels(brain *Brain) {
 		agentSlug := entry.Name()
 		dosjePath := filepath.Join(agentsDir, agentSlug, "DOSJE.yaml")
 
-		// Učitaj podatke o agentu
 		data, err := os.ReadFile(dosjePath)
 		if err != nil {
 			continue
@@ -96,98 +87,89 @@ func processAllChannels(brain *Brain) {
 			continue
 		}
 
-		// Odredi putanju kanala: {SEKTOR}/KANAL_{AGENT_SLUG}.md
-		// npr. 02_FINANCIJE/KANAL_KNJIGOVODA.md
 		channelPath := filepath.Join(dosje.Identitet.Sektor, fmt.Sprintf("KANAL_%s.md", agentSlug))
-
-		// Ako agent nema prompt u dosjeu, generiraj generički (fallback)
+		
 		prompt := dosje.Prompt
 		if prompt == "" {
 			prompt = agents.GetWorkerSystemPrompt(dosje.Identitet.Ime, "Specijalist", brain.Config.Identity.CompanyName)
 		}
 
+		// Bitno: Šaljemo ime agenta iz dosjea (npr. "Glavni Knjigovođa") da parser zna tko je vlasnik
 		processSingleChannel(brain, dosje.Identitet.Ime, "Radnik", channelPath, prompt, directorName)
 	}
 }
 
-// processSingleChannel sadrži logiku obrade jedne komunikacijske linije
 func processSingleChannel(brain *Brain, agentName, role, channelPath, systemPrompt, directorName string) {
-	// Provjeri status kanala
-	status, err := comms.CheckChannelState(channelPath)
+	// KLJUČNA PROMJENA: Parseru šaljemo ime agenta da zna tko je "domaćin" kanala
+	status, incomingMessage, err := comms.CheckChannelState(channelPath, agentName)
+	
 	if err != nil {
-		// Tiho ignoriraj greške čitanja (možda kanal još ne postoji)
 		return 
 	}
 
-	// Ako je čovjek odgovorio, reagiraj!
-	if status == comms.StatusHumanReplied {
-		style.SystemLog("DISPATCHER", fmt.Sprintf("Nalog za agenta %s detektiran.", agentName))
-		monitor.AddActivityLog(fmt.Sprintf("%s: Primljen nalog od direktora.", agentName))
+	// Reagiramo ako je red na agentu (Bilo da je pisao čovjek ILI drugi agent)
+	if status == comms.StatusAgentTurn {
+		style.SystemLog("DISPATCHER", fmt.Sprintf("Nova poruka za: %s", agentName))
+		monitor.AddActivityLog(fmt.Sprintf("%s: Primljena nova poruka/nalog.", agentName))
 		
-		// Pročitaj što je direktor napisao
-		userReply, err := tools.ReadLastMessageContent(channelPath)
-		if err != nil {
-			style.SystemLog("DISPATCHER", fmt.Sprintf("Greška pri čitanju odgovora: %v", err))
-			return
-		}
-
-		// --- DIJETA TOKENA: Učitavamo samo stablo ---
+		// --- DIJETA TOKENA ---
 		fileTree, _ := tools.GetDirectoryTree(".")
 
 		// Pripremi Prompt
 		fullPrompt := fmt.Sprintf(`
 %s
 
-KONTEKST SITUACIJE:
-Vodiš asinkronu komunikaciju s direktorom putem datoteke.
-Direktor je upravo odgovorio na tvoju prethodnu poruku.
-Njegov odgovor je: "%s"
+KONTEKST KOMUNIKACIJE:
+Upravo si primio novu poruku u svoj kanal (%s).
+Sadržaj poruke:
+"""
+%s
+"""
 
 TRENUTNA STRUKTURA DATOTEKA:
 %s
 
 ZADATAK:
-1. Analiziraj odgovor.
-2. Ako trebaš informacije, KORISTI ALATE (read_file, google_search).
-3. Ako trebaš nešto napraviti, KORISTI ALATE (write_file, run_shell).
-4. Napiši povratnu poruku koja će biti zapisana u datoteku.
-`, systemPrompt, userReply, fileTree)
+1. Analiziraj poruku. Tko šalje? Što traži?
+2. Izvrši potrebne radnje (read_file, google_search, write_file, run_shell).
+3. Ako si gotov, napiši ODGOVOR pošiljatelju.
+`, systemPrompt, channelPath, incomingMessage, fileTree)
 
 		// Razmišljanje
-		aiResponse, err := brain.Think(fullPrompt, "Obradi odgovor i izvrši potrebne radnje.", fileTree)
+		aiResponse, err := brain.Think(fullPrompt, "Obradi poruku i izvrši zadatak.", fileTree)
 		
-		// --- SAFETY BLOCK ---
 		if err != nil {
-			style.SystemLog("DISPATCHER", fmt.Sprintf("AI Greška (%s): %v", agentName, err))
-			monitor.AddActivityLog(fmt.Sprintf("%s: Greška u procesu razmišljanja.", agentName))
+			style.SystemLog("DISPATCHER", fmt.Sprintf("Greška (%s): %v", agentName, err))
 			
 			if strings.Contains(err.Error(), "429") || strings.Contains(err.Error(), "Quota exceeded") {
-				style.SystemLog("DISPATCHER", "KRITIČNO: Hlađenje sustava 60 sekundi...")
+				style.SystemLog("DISPATCHER", "KRITIČNO: Hlađenje 60s...")
 				time.Sleep(60 * time.Second)
 			}
 			return
 		}
 
-		// Zapiši odgovor u kanal
+		// Određujemo primatelja (tko nam je poslao poruku?)
+		// Za sada defaultamo na "Uprava/Direktor", ali agent u odgovoru može specificirati.
+		// Simplifikacija: Uvijek odgovaramo u isti kanal.
+		
 		err = tools.AppendMessageToChannel(
 			channelPath,
 			agentName,
 			role,
-			directorName,
-			"Re: Odgovor na upit", 
+			"Pošiljatelj Naloga", // Generički primatelj jer ne znamo točno tko je poslao (Branimir ili Human) bez dublje analize, ali to je OK za .md file
+			"Re: Status izvršenja", 
 			aiResponse,
 		)
 
 		if err != nil {
-			style.SystemLog("DISPATCHER", fmt.Sprintf("Greška pri zapisu odgovora: %v", err))
+			style.SystemLog("DISPATCHER", fmt.Sprintf("Greška pri zapisu: %v", err))
 		} else {
 			style.SystemLog("DISPATCHER", fmt.Sprintf("%s je odgovorio.", agentName))
-			monitor.AddActivityLog(fmt.Sprintf("%s: Zadatak izvršen / Odgovor poslan.", agentName))
+			monitor.AddActivityLog(fmt.Sprintf("%s: Zadatak obrađen.", agentName))
 		}
 	}
 }
 
-// Helper
 func formatName(slug string) string {
 	name := strings.ReplaceAll(slug, "_", " ")
 	words := strings.Fields(name)

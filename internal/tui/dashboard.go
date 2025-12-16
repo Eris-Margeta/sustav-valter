@@ -73,109 +73,119 @@ func (m Model) View() string {
 		return "Inicijalizacija prikaza..."
 	}
 
-	// --- 1. ZAGLAVLJE (Fiksna visina: cca 2-3 linije) ---
+	// --- 1. ZAGLAVLJE ---
 	uptime := time.Since(m.StartTime).Round(time.Second)
 	title := TitleStyle.Render(" SUSTAV V.A.L.T.E.R. v2.1 ")
 	stats := StatusBarStyle.Render(fmt.Sprintf("UPTIME: %s | AGENTS: %d", uptime, len(m.State.Agents)))
 	
-	// Spajamo horizontalno
 	header := lipgloss.JoinHorizontal(lipgloss.Center, title, "  ", stats)
-	// Centriramo cijeli header u širini ekrana
 	headerBox := lipgloss.NewStyle().Width(m.Width).Align(lipgloss.Center).Render(header)
-
 	headerHeight := lipgloss.Height(headerBox)
 
-	// --- 2. AGENTI (Fiksna visina: 8 linija) ---
-	var agentViews []string
-	// Dinamička širina kućica
-	cols := 3 
-	boxWidth := (m.Width / cols) - 2 
-	if boxWidth < 20 { boxWidth = 20 }
+	// --- 2. AGENTI (FLOW LAYOUT) ---
+	// Ovdje radimo "prelamanje" redova
+	var agentRows []string
+	var currentRow []string
 	
-	// Fiksna visina agent boxa
-	agentBoxHeight := 6
+	// Dimenzije kućice
+	boxWidth := 32 // Fiksna širina za urednost
+	boxHeight := 6
+	
+	// Koliko stane u red?
+	availableWidth := m.Width - 4 // Malo margine
+	itemsPerRow := availableWidth / (boxWidth + 2)
+	if itemsPerRow < 1 { itemsPerRow = 1 }
 
-	for _, agent := range m.State.Agents {
+	for i, agent := range m.State.Agents {
 		color := GetStatusColor(agent.Status)
+		
+		// Skraćivanje imena i uloge
+		name := Truncate(agent.Name, 28)
+		role := Truncate(agent.Role, 28)
+		action := Truncate(agent.Action, 55) // Akcija u 2 reda
+
 		boxStyle := AgentBoxStyle.Copy().
 			BorderForeground(color).
 			Width(boxWidth).
-			Height(agentBoxHeight) // Forsiramo visinu
-
-		// Skraćujemo tekst akcije da ne razbije box
-		actionText := Truncate(agent.Action, boxWidth*2) // *2 jer može ići u 2 reda
+			Height(boxHeight)
 
 		content := fmt.Sprintf(
-			"%s\n%s\n\nSTATUS: %s\n> %s",
-			lipgloss.NewStyle().Bold(true).Foreground(color).Render(agent.Name),
-			lipgloss.NewStyle().Faint(true).Foreground(ColorText).Render(agent.Role),
+			"%s\n%s\n\n%s\n> %s",
+			lipgloss.NewStyle().Bold(true).Foreground(color).Render(name),
+			lipgloss.NewStyle().Faint(true).Foreground(ColorText).Render(role),
 			lipgloss.NewStyle().Foreground(color).Render(agent.Status),
-			actionText,
+			action,
 		)
-		agentViews = append(agentViews, boxStyle.Render(content))
-	}
-	agentsRow := lipgloss.JoinHorizontal(lipgloss.Top, agentViews...)
-	// Centriramo red s agentima
-	agentsRowBox := lipgloss.NewStyle().Width(m.Width).Align(lipgloss.Center).Render(agentsRow)
-	
-	agentsRowHeight := lipgloss.Height(agentsRowBox)
+		
+		currentRow = append(currentRow, boxStyle.Render(content))
 
-	// --- 3. LOGOVI (Ostatak visine) ---
-	// Izračun dostupnog prostora
-	usedHeight := headerHeight + agentsRowHeight
-	availableHeight := m.Height - usedHeight - 1 // -1 za marginu dolje
-	
-	if availableHeight < 10 {
-		availableHeight = 10 // Minimum da se nešto vidi
+		// Prelomi red ako je pun ili je zadnji
+		if len(currentRow) >= itemsPerRow || i == len(m.State.Agents)-1 {
+			rowStr := lipgloss.JoinHorizontal(lipgloss.Top, currentRow...)
+			// Centriramo red
+			centeredRow := lipgloss.NewStyle().Width(m.Width).Align(lipgloss.Center).Render(rowStr)
+			agentRows = append(agentRows, centeredRow)
+			currentRow = []string{}
+		}
 	}
+
+	agentsBlock := lipgloss.JoinVertical(lipgloss.Top, agentRows...)
+	agentsHeight := lipgloss.Height(agentsBlock)
+
+	// --- 3. LOGOVI (OSTATAK VISINE) ---
+	usedHeight := headerHeight + agentsHeight
+	logAreaHeight := m.Height - usedHeight - 1 // -1 margina
+	
+	if logAreaHeight < 5 { logAreaHeight = 5 } // Minimum
 
 	halfWidth := (m.Width / 2) - 2
 
-	// Renderiranje Panela s logovima
-	// Funkcija helper koja uzima zadnjih N linija koje stanu u box
-	renderLogPanel := func(title string, logs []string, style lipgloss.Style) string {
-		// Visina sadržaja (bez bordera)
-		contentHeight := availableHeight - 2 
+	// Render funkcija za logove
+	renderLogPanel := func(title string, logs []string, style lipgloss.Style, isDebug bool) string {
+		contentHeight := logAreaHeight - 2 // Odbijamo border
 		
-		// Uzimamo zadnjih N poruka
+		// Uzimamo zadnje poruke koje stanu
 		var lines []string
-		
-		// Ako imamo više logova nego mjesta, uzmi zadnje
 		start := 0
 		if len(logs) > contentHeight {
 			start = len(logs) - contentHeight
 		}
 		
-		lines = logs[start:]
+		// Čišćenje i formatiranje linija
+		for _, l := range logs[start:] {
+			// Odreži preduge linije da ne razbiju layout
+			cleaned := Truncate(l, halfWidth-4)
+			lines = append(lines, cleaned)
+		}
 		
-		// Popuni prazninom ako fali (da box bude fiksne visine)
+		// Popuna prazninom
 		for len(lines) < contentHeight {
 			lines = append(lines, "")
 		}
 
 		body := strings.Join(lines, "\n")
 		
+		headerColor := ColorCRTGreen
+		if isDebug { headerColor = ColorDim }
+
+		headerTxt := lipgloss.NewStyle().Foreground(headerColor).Bold(true).Render(title)
+		
 		return style.
 			Width(halfWidth).
-			Height(availableHeight). // Forsiramo visinu okvira
-			Render(fmt.Sprintf("%s\n%s", title, body))
+			Height(logAreaHeight).
+			Render(fmt.Sprintf("%s\n%s", headerTxt, body))
 	}
 
-	// Lijevi Panel
-	actHeader := lipgloss.NewStyle().Foreground(ColorCRTGreen).Bold(true).Render("[ DNEVNIK RADA ]")
-	activityPanel := renderLogPanel(actHeader, m.ActivityLogs, ActivityLogStyle)
-
-	// Desni Panel
-	debugHeader := lipgloss.NewStyle().Foreground(ColorDim).Render("[ SYSTEM DEBUG ]")
-	debugPanel := renderLogPanel(debugHeader, m.DebugLogs, DebugLogStyle)
+	activityPanel := renderLogPanel("[ DNEVNIK RADA ]", m.ActivityLogs, ActivityLogStyle, false)
+	debugPanel := renderLogPanel("[ SYSTEM DEBUG ]", m.DebugLogs, DebugLogStyle, true)
 
 	logsRow := lipgloss.JoinHorizontal(lipgloss.Top, activityPanel, debugPanel)
 
-	// --- FINALNO SPAJANJE ---
+	// --- FINAL ---
 	return lipgloss.JoinVertical(
 		lipgloss.Left,
 		headerBox,
-		agentsRowBox,
+		agentsBlock,
 		logsRow,
 	)
 }
@@ -186,9 +196,8 @@ func doTick() tea.Cmd {
 	})
 }
 
-// Truncate skraćuje string i dodaje ...
+// Truncate pazi da string ne pređe max duljinu i miče nove redove
 func Truncate(s string, max int) string {
-	// Zamijeni nove redove razmacima da ne razbije layout
 	s = strings.ReplaceAll(s, "\n", " ")
 	if len(s) > max {
 		return s[:max-3] + "..."

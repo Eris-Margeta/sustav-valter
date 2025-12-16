@@ -11,9 +11,9 @@ import (
 type ChannelStatus int
 
 const (
-	StatusIdle            ChannelStatus = iota // Nema aktivnih razgovora
-	StatusWaitingForHuman                      // Agent je pisao zadnji
-	StatusHumanReplied                         // Čovjek je odgovorio zadnji
+	StatusIdle            ChannelStatus = iota // Nema poruka ili greška
+	StatusAgentTurn                            // Red je na agentu (stigla nova poruka od nekog drugog)
+	StatusUserTurn                             // Agent je već odgovorio, čeka se odgovor druge strane
 )
 
 // MessageBlock predstavlja jedan blok komunikacije
@@ -21,40 +21,58 @@ type MessageBlock struct {
 	RawContent string
 	Sender     string
 	Timestamp  string
-	IsAnswered bool
-	AnswerText string
+	Body       string // Sadržaj poruke
+	AnswerText string // Ako je bio "ODGOVOR:" format (legacy/human)
 }
 
-// CheckChannelState analizira datoteku i vraća tko je na potezu
-func CheckChannelState(path string) (ChannelStatus, error) {
+// CheckChannelState analizira datoteku i vraća tko je na potezu.
+// ownerName: Ime agenta čiji je ovo kanal (npr. "Branimir" ili "Knjigovođa")
+func CheckChannelState(path string, ownerName string) (ChannelStatus, string, error) {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return StatusIdle, nil
+		return StatusIdle, "", nil
 	}
 
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return StatusIdle, fmt.Errorf("ne mogu čitati kanal: %w", err)
+		return StatusIdle, "", fmt.Errorf("ne mogu čitati kanal: %w", err)
 	}
 
 	blocks := parseBlocks(string(content))
 	
 	if len(blocks) == 0 {
-		return StatusIdle, nil
+		return StatusIdle, "", nil
 	}
 
 	// Gledamo samo ZADNJI blok
 	lastBlock := blocks[len(blocks)-1]
 
-	if lastBlock.IsAnswered {
-		return StatusHumanReplied, nil
+	// LOGIKA DETEKCIJE:
+	// 1. Ako je zadnji blok poslao Vlasnik Kanala (Agent), onda sustav miruje (čeka odgovor).
+	// 2. Ako je zadnji blok poslao BILO TKO DRUGI (Direktor, Drugi Agent), onda je red na Agentu.
+
+	// Normalizacija za usporedbu (case insensitive, trim)
+	senderClean := strings.ToLower(strings.TrimSpace(lastBlock.Sender))
+	ownerClean := strings.ToLower(strings.TrimSpace(ownerName))
+
+	// Provjeravamo sadrži li ime pošiljatelja ime vlasnika (npr. "Drug Branimir" sadrži "Branimir")
+	if strings.Contains(senderClean, ownerClean) {
+		// Agent je zadnji pisao.
+		// PROVJERA: Je li možda čovjek već dopisao "ODGOVOR:" u taj isti blok?
+		if len(lastBlock.AnswerText) > 2 {
+			// Čovjek je odgovorio unutar istog bloka. Budimo agenta!
+			return StatusAgentTurn, lastBlock.AnswerText, nil
+		}
+		// Nema odgovora. Agent čeka.
+		return StatusUserTurn, "", nil
 	}
 
-	return StatusWaitingForHuman, nil
+	// Ako pošiljatelj NIJE vlasnik (znači stigla je nova poruka od nekog drugog), budimo agenta!
+	// Vraćamo cijeli body poruke kao input.
+	return StatusAgentTurn, lastBlock.Body, nil
 }
 
 func parseBlocks(content string) []MessageBlock {
 	var blocks []MessageBlock
-	// Razdvajamo poruke po separatoru
 	rawBlocks := strings.Split(content, "---")
 
 	for _, raw := range rawBlocks {
@@ -72,52 +90,62 @@ func parseSingleBlock(raw string) MessageBlock {
 	block := MessageBlock{RawContent: raw}
 	scanner := bufio.NewScanner(strings.NewReader(raw))
 	
-	var inAnswerSection bool
+	var inBody bool
+	var bodyBuilder strings.Builder
 	var answerBuilder strings.Builder
+	var inAnswer bool
 
 	for scanner.Scan() {
 		line := scanner.Text()
 		
+		// Parsiranje zaglavlja
 		if strings.HasPrefix(line, "POŠILJATELJ:") {
 			block.Sender = strings.TrimSpace(strings.TrimPrefix(line, "POŠILJATELJ:"))
+			continue
 		}
 		if strings.HasPrefix(line, "DATUM:") {
 			block.Timestamp = strings.TrimSpace(strings.TrimPrefix(line, "DATUM:"))
+			continue
+		}
+		if strings.HasPrefix(line, "PRIMATELJ:") || strings.HasPrefix(line, "PREDMET:") {
+			continue
 		}
 
-		// Detekcija početka odgovora
-		if strings.HasPrefix(line, "ODGOVOR") {
-			inAnswerSection = true
+		// Detekcija početka odgovora (Human reply slot)
+		if strings.Contains(line, "ODGOVOR (") {
+			inAnswer = true
+			inBody = false
 			
-			// Provjeri ima li teksta u istoj liniji (stari format ili kratki odgovor)
+			// Provjeri inline tekst
 			parts := strings.SplitN(line, ":", 2)
 			if len(parts) > 1 {
-				inlineText := strings.TrimSpace(parts[1])
-				if inlineText != "" {
-					answerBuilder.WriteString(inlineText)
-					answerBuilder.WriteString("\n")
+				inline := strings.TrimSpace(parts[1])
+				if inline != "" {
+					answerBuilder.WriteString(inline + "\n")
 				}
 			}
 			continue
 		}
 
-		// Skupljamo sve linije odgovora
-		if inAnswerSection {
-			trimmedLine := strings.TrimSpace(line)
-			if trimmedLine != "" {
-				answerBuilder.WriteString(trimmedLine)
-				answerBuilder.WriteString("\n")
+		// Sadržaj poruke
+		if !inAnswer {
+			// Ako nije zaglavlje i nije prazan red na početku
+			if strings.TrimSpace(line) != "" {
+				inBody = true
+			}
+			if inBody {
+				bodyBuilder.WriteString(line + "\n")
+			}
+		} else {
+			// Sadržaj odgovora
+			if strings.TrimSpace(line) != "" {
+				answerBuilder.WriteString(line + "\n")
 			}
 		}
 	}
 	
+	block.Body = strings.TrimSpace(bodyBuilder.String())
 	block.AnswerText = strings.TrimSpace(answerBuilder.String())
-	
-	// PRAVILO: Smatramo da je odgovoreno ako ima više od 2 znaka
-	// "Može" ima 4 bajta (UTF-8) ili 4 slova, tako da prolazi.
-	if len(block.AnswerText) > 2 {
-		block.IsAnswered = true
-	}
 
 	return block
 }

@@ -122,7 +122,8 @@ func GetCurrentState() SystemState {
 
 // updateAgentStatus čita kanal i određuje boju/status agenta
 func updateAgentStatus(agent *AgentState, channelPath string) {
-	status, err := comms.CheckChannelState(channelPath)
+	// FIX: Prosljeđujemo ime agenta i očekujemo 3 povratne vrijednosti
+	status, _, err := comms.CheckChannelState(channelPath, agent.Name)
 	if err != nil {
 		// Ako kanal ne postoji, možda je tek kreiran
 		agent.Status = "MIROVANJE" 
@@ -130,7 +131,8 @@ func updateAgentStatus(agent *AgentState, channelPath string) {
 	}
 
 	switch status {
-	case comms.StatusWaitingForHuman:
+	// FIX: Koristimo nove konstante (StatusUserTurn umjesto StatusWaitingForHuman)
+	case comms.StatusUserTurn:
 		// Agent je pisao zadnji. Što je rekao?
 		lastMsg, _ := tools.ReadLastAgentMessage(channelPath)
 		
@@ -145,9 +147,10 @@ func updateAgentStatus(agent *AgentState, channelPath string) {
 			agent.Action = "Zadatak izvršen."
 		}
 		
-	case comms.StatusHumanReplied:
+	// FIX: Koristimo nove konstante (StatusAgentTurn umjesto StatusHumanReplied)
+	case comms.StatusAgentTurn:
 		agent.Status = "RAD" // Plavo
-		agent.Action = "Analizira tvoj nalog..."
+		agent.Action = "Obrada naloga..."
 		
 	case comms.StatusIdle:
 		agent.Status = "MIROVANJE"

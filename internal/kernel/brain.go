@@ -96,7 +96,6 @@ UPIT KORISNIKA: %s
 		startIteration = 0
 	}
 
-	// Povećan limit da agenti stignu odraditi složene zadatke
 	maxIterations := 25 
 	iteration := startIteration
 
@@ -107,7 +106,7 @@ UPIT KORISNIKA: %s
 			return "Prekid: Dosegnut maksimalan broj kognitivnih ciklusa.", nil
 		}
 
-		// 1. NAPLATA RAZMIŠLJANJA (Svaki loop košta)
+		// 1. NAPLATA RAZMIŠLJANJA
 		if !world.SpendEnergy("THINK") {
 			return "Prekid: Nestalo energije usred misli.", nil
 		}
@@ -205,6 +204,13 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 		path, ok := fc.Args["path"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za read_file") }
 		return tools.ReadFile(path)
+
+	// NOVO: Podrška za move_file
+	case "move_file":
+		src, ok1 := fc.Args["source_path"].(string)
+		dst, ok2 := fc.Args["dest_path"].(string)
+		if !ok1 || !ok2 { return "", fmt.Errorf("neispravni argumenti za move_file") }
+		return tools.MoveFile(src, dst)
 
 	case "run_shell_command":
 		cmd, ok := fc.Args["command"].(string)

@@ -57,7 +57,7 @@ func Live(brain *kernel.Brain, agentID string) {
 			if err == nil && info.Size() < 200 {
 				// Agent se javlja na dužnost
 				if world.SpendEnergy("WRITE") {
-					msg := fmt.Sprintf("Druže Rukovoditelju, agent %s je na položaju. Mape su prazne. Molim radne zadatke (kreirajte task datoteku).", identity.RoleName)
+					msg := fmt.Sprintf("Druže Rukovoditelju, agent %s je na položaju. Mape su prazne. Molim radne zadatke (kreirajte task datoteku s mojim imenom).", identity.RoleName)
 					
 					tools.AppendMessageToChannel(
 						identity.ChannelPath,
@@ -142,17 +142,23 @@ func checkInbox(id *AgentIdentity) (comms.ChannelStatus, string) {
 	return status, msg
 }
 
+// checkTasks implementira ROUTING LOGIKU da agenti ne uzimaju tuđe zadatke.
 func checkTasks(id *AgentIdentity) string {
 	parts := strings.Split(id.SectorPath, string(os.PathSeparator))
 	if len(parts) == 0 { return "" }
 	
-	// Traži folder TASK_LISTE
+	// Gdje tražimo zadatke?
 	candidates := []string{
 		filepath.Join(id.SectorPath, "TASK_LISTE"),
 		filepath.Join(filepath.Dir(id.SectorPath), "TASK_LISTE"),
-		filepath.Join("04_TEHNIKA", "TASK_LISTE"), // Fallback
-		filepath.Join("02_FINANCIJE", "TASK_LISTE"), // Fallback
+		filepath.Join("04_TEHNIKA", "TASK_LISTE"), 
+		filepath.Join("02_FINANCIJE", "TASK_LISTE"),
+		filepath.Join("01_UPRAVA", "TASK_LISTE"),
 	}
+
+	myRoleID := strings.ToUpper(id.RoleID)
+	// Ključne riječi za moju ulogu (npr. DEV_FRONTEND -> [DEV, FRONTEND, WEB])
+	myKeywords := extractKeywords(myRoleID)
 
 	for _, taskDir := range candidates {
 		entries, err := os.ReadDir(taskDir)
@@ -161,12 +167,80 @@ func checkTasks(id *AgentIdentity) string {
 		for _, entry := range entries {
 			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
 				path := filepath.Join(taskDir, entry.Name())
-				content, _ := os.ReadFile(path)
-				if !strings.Contains(string(content), "[GOTOVO]") && !strings.Contains(string(content), "Status: Riješeno") {
+				contentBytes, _ := os.ReadFile(path)
+				content := string(contentBytes)
+				filename := strings.ToUpper(entry.Name())
+
+				// 1. Je li zadatak gotov?
+				if strings.Contains(content, "[GOTOVO]") || strings.Contains(content, "Status: Riješeno") {
+					continue
+				}
+
+				// 2. FILTRIRANJE (ROUTING)
+				// Ako sam Branimir (COO), ne uzimam tehničke taskove osim ako me izričito ne traže
+				if myRoleID == "COO" {
+					if strings.Contains(filename, "DEV_") || strings.Contains(filename, "MARKETING_") {
+						continue
+					}
+				}
+
+				// Provjera: Piše li u sadržaju "ZADATAK ZA [NEKI_DRUGI_AGENT]"?
+				// Ako piše ZADATAK ZA [MOJA_ULOGA], uzimam odmah!
+				if strings.Contains(strings.ToUpper(content), "ZADATAK ZA " + myRoleID) {
+					return path
+				}
+
+				// Ako piše ZADATAK ZA [NETKO_DRUGI], preskačem.
+				// Ovo je ključno! Spriječava Knjigovođu da radi Frontend.
+				isForOther := false
+				if strings.Contains(strings.ToUpper(content), "ZADATAK ZA ") {
+					// Ako piše "Zadatak za...", a nije moja uloga, pretpostavljamo da nije za mene
+					isForOther = true 
+					// Ali moramo biti sigurni da nije npr "Zadatak za Developera" a ja sam "Senior Backend Developer"
+					for _, kw := range myKeywords {
+						if strings.Contains(strings.ToUpper(content), kw) {
+							isForOther = false // Ipak je za mene (fuzzy match)
+							break
+						}
+					}
+				}
+				if isForOther {
+					continue
+				}
+
+				// Ako nema eksplicitne dodjele, gledamo ime fajla
+				// Ako ime fajla sadrži moje ključne riječi, uzimam.
+				matchesKeyword := false
+				for _, kw := range myKeywords {
+					if strings.Contains(filename, kw) {
+						matchesKeyword = true
+						break
+					}
+				}
+
+				if matchesKeyword {
 					return path
 				}
 			}
 		}
 	}
 	return ""
+}
+
+func extractKeywords(roleID string) []string {
+	roleID = strings.ToUpper(roleID)
+	keywords := []string{roleID}
+	
+	parts := strings.Split(roleID, "_")
+	if len(parts) > 1 {
+		keywords = append(keywords, parts...)
+	}
+	
+	// Dodatni sinonimi
+	if strings.Contains(roleID, "FRONTEND") { keywords = append(keywords, "WEB", "UI", "REACT") }
+	if strings.Contains(roleID, "BACKEND") { keywords = append(keywords, "API", "BAZA", "SERVER") }
+	if strings.Contains(roleID, "KNJIGOVODA") { keywords = append(keywords, "FINANCIJE", "RACUN", "PLACE") }
+	if strings.Contains(roleID, "MARKETING") { keywords = append(keywords, "PRODAJA", "STRATEGIJA", "TRZISTE") }
+	
+	return keywords
 }

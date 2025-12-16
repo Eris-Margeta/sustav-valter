@@ -13,7 +13,6 @@ import (
 )
 
 // RunDctxAndGetContext koristi napredni dctx paket za skeniranje sustava.
-// (Ovo je "Teška" operacija - koristi se samo kad je nužno)
 func RunDctxAndGetContext(rootPath string) (string, string, bool, error) {
 	style.SystemLog("DCTX", "Pokrećem dubinsko skeniranje (Full Scan)...")
 
@@ -33,7 +32,6 @@ func RunDctxAndGetContext(rootPath string) (string, string, bool, error) {
 }
 
 // GetDirectoryTree vraća SAMO popis datoteka (bez sadržaja).
-// Ovo je "Lagana" operacija za Dispatchera da štedi tokene.
 func GetDirectoryTree(rootPath string) (string, error) {
 	var sb strings.Builder
 	sb.WriteString("<FILE_SYSTEM_STRUCTURE>\n")
@@ -79,7 +77,6 @@ func ReadFile(path string) (string, error) {
 		return "", fmt.Errorf("greška pri čitanju: %v", err)
 	}
 
-	// Limitiramo veličinu na 50KB da ne zagušimo AI ako slučajno otvori nešto ogromno
 	if len(content) > 50000 {
 		return string(content[:50000]) + "\n... [SADRŽAJ SKRAĆEN]", nil
 	}
@@ -104,6 +101,26 @@ func WriteFile(path string, content string) (string, error) {
 
 	style.SystemLog("IO", fmt.Sprintf("Zapisan spis: %s (%d bajtova)", path, len(content)))
 	return fmt.Sprintf("Uspješno kreiran dokument: %s", path), nil
+}
+
+// MoveFile premješta ili preimenuje datoteku.
+func MoveFile(sourcePath, destPath string) (string, error) {
+	if strings.Contains(sourcePath, "..") || strings.Contains(destPath, "..") {
+		return "", fmt.Errorf("sigurnosni protokol: zabranjeno korištenje '..' u putanji")
+	}
+
+	// Osiguraj da destinacijski folder postoji
+	destDir := filepath.Dir(destPath)
+	if err := os.MkdirAll(destDir, 0755); err != nil {
+		return "", fmt.Errorf("greška pri kreiranju destinacijskog direktorija: %v", err)
+	}
+
+	if err := os.Rename(sourcePath, destPath); err != nil {
+		return "", fmt.Errorf("greška pri premještanju: %v", err)
+	}
+
+	style.SystemLog("IO", fmt.Sprintf("Premješteno: %s -> %s", sourcePath, destPath))
+	return fmt.Sprintf("Uspješno premješteno: %s -> %s", sourcePath, destPath), nil
 }
 
 // RunShellCommand izvršava bash naredbu.

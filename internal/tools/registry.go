@@ -10,7 +10,7 @@ func GetGeminiTools() []*genai.Tool {
 
 				{
 					Name:        "write_file",
-					Description: "Kreira ili pregazi tekstualnu datoteku. Koristi za pisanje izvještaja, koda ili bilješki. OBAVEZNO koristi za spremanje novog znanja.",
+					Description: "Kreira ili pregazi tekstualnu datoteku. Koristi za pisanje izvještaja, koda ili bilješki.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -22,7 +22,7 @@ func GetGeminiTools() []*genai.Tool {
 				},
 				{
 					Name:        "read_file",
-					Description: "Čita sadržaj postojeće datoteke. Koristi ovo prije nego što doneseš zaključak o nekom dokumentu.",
+					Description: "Čita sadržaj postojeće datoteke.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -32,8 +32,20 @@ func GetGeminiTools() []*genai.Tool {
 					},
 				},
 				{
+					Name:        "move_file",
+					Description: "Premješta ili preimenuje datoteku. KORISTI OVO za arhiviranje završenih zadataka (npr. u mapu ARHIVA ili DONE) ili promjenu imena.",
+					Parameters: &genai.Schema{
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"source_path": {Type: genai.TypeString, Description: "Trenutna putanja datoteke."},
+							"dest_path":   {Type: genai.TypeString, Description: "Nova putanja datoteke."},
+						},
+						Required: []string{"source_path", "dest_path"},
+					},
+				},
+				{
 					Name:        "run_shell_command",
-					Description: "Izvršava bash komandu u terminalu. OPREZ: Koristi samo za čitanje (ls, cat, grep) ili pokretanje vlastitih skripti. Ne briši podatke!",
+					Description: "Izvršava bash komandu u terminalu. OPREZ: Koristi samo za čitanje (ls, cat, grep) ili pokretanje vlastitih skripti.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -43,31 +55,19 @@ func GetGeminiTools() []*genai.Tool {
 					},
 				},
 				{
-					Name:        "sazovi_kolegij",
-					Description: "Pokreće sub-agenta za rješavanje složenih problema ili dubinsku analizu.",
-					Parameters: &genai.Schema{
-						Type: genai.TypeObject,
-						Properties: map[string]*genai.Schema{
-							"tema": {Type: genai.TypeString, Description: "Detaljan opis problema koji treba riješiti."},
-						},
-						Required: []string{"tema"},
-					},
-				},
-				// POPRAVAK: Definiramo google_search kao funkciju, a ne kao struct
-				{
 					Name:        "google_search",
-					Description: "Pretražuje internet za informacijama koje nemaš u lokalnom sustavu (zakoni, cijene, novosti).",
+					Description: "Pretražuje internet za informacijama (zakoni, cijene, novosti).",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
-							"query": {Type: genai.TypeString, Description: "Upit za pretraživanje (npr. 'Porezna stopa na dohodak 2025 Hrvatska')."},
+							"query": {Type: genai.TypeString, Description: "Upit za pretraživanje."},
 						},
 						Required: []string{"query"},
 					},
 				},
 				{
 					Name:        "hire_agent",
-					Description: "Zapošljava novog AI agenta iz kataloga. KORISTITI SAMO UZ ODOBRENJE DIREKTORA. Dostupne uloge: KNJIGOVODA, MARKETING_DIREKTOR, COPYWRITER, HR_VODITELJ, TAJNICA, DEV_BACKEND, DEV_FRONTEND, PRODAJA, ANALITICAR.",
+					Description: "Zapošljava novog AI agenta iz kataloga.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{

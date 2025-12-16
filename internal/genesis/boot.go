@@ -23,26 +23,14 @@ var FolderStructure = []string{
 }
 
 const DefaultValterIgnore = `# VALTER IGNORE LISTA
-.git
-.DS_Store
-.vscode
-.idea
-.env
-valter
-valter.exe
-bin/
-build/
-dist/
-node_modules/
-vendor/
-go.sum
-go.work
-00_SUSTAV/CACHE/
-*.log
+.git; .DS_Store; .vscode; .idea; .env;
+valter; valter.exe; bin/; build/; dist/;
+node_modules/; vendor/; go.sum; go.work;
+00_SUSTAV/CACHE/; *.log;
 `
 
 var DefaultFiles = map[string]string{
-	".valterignore":               DefaultValterIgnore,
+	".valterignore":               strings.ReplaceAll(DefaultValterIgnore, "; ", "\n"),
 	"01_UPRAVA/DNEVNI_BRIFING.md": "# DNEVNI IZVJEŠTAJ RUKOVODITELJA\nStatus: Čekanje inicijalizacije...",
 }
 
@@ -61,35 +49,10 @@ func InitializeSystem(companyName string) error {
 		}
 	}
 
-	style.Typewriter(style.ValterGreen, ">> Kreiranje strukture sektora...")
-	for _, folder := range FolderStructure {
-		os.MkdirAll(folder, 0755)
-	}
-	for path, content := range DefaultFiles {
-		createIfNotExists(path, content)
-	}
+	// Interna funkcija koja sadrži zajedničku logiku
+	initializeCore(companyName)
 
-	configContent := fmt.Sprintf(`identity:
-  company_name: "%s"
-  system_name: "VALTER"
-  version: "4.5.3"
-energy:
-  daily_budget: 1000
-`, companyName)
-	if err := os.WriteFile("00_SUSTAV/CONFIG.yaml", []byte(configContent), 0644); err != nil {
-		return fmt.Errorf("greška pri zapisu CONFIG.yaml: %w", err)
-	}
-	style.SystemLog("WRITE", "Konfiguracija sustava zapisana.")
-
-	style.Typewriter(style.ValterYellow, "\n>> Inicijaliram Rukovoditelja (COO)...")
-	if err := HireAgent("COO"); err != nil {
-		return fmt.Errorf("kritična greška pri inicijalizaciji Rukovoditelja: %w", err)
-	}
-
-	// === INTERAKTIVNA REGISTRACIJA DIREKTORA I PRVI ZADATAK ===
 	scanner := bufio.NewScanner(os.Stdin)
-
-	// 1. Unos imena Direktora
 	style.Typewriter(style.ValterYellow, "\n>> Sustav zahtijeva registraciju Generalnog Direktora.")
 	var directorName string
 	for {
@@ -97,17 +60,85 @@ energy:
 		style.ValterGreen.Print("UNOS > ")
 		if scanner.Scan() {
 			directorName = strings.TrimSpace(scanner.Text())
-			if directorName != "" {
-				break
-			}
+			if directorName != "" { break }
 			style.Typewriter(style.ValterRed, "   Ime ne može biti prazno.")
 		}
 	}
 
-	// 2. Kreiranje Direktorskog foldera i dosjea
+	style.Typewriter(style.ValterYellow, "\n>> Koji je prvi zadatak za Rukovoditelja (COO)?")
+	var initialTask string
+	for {
+		style.Typewriter(style.ValterCyan, ">> Opišite početni cilj tvrtke:")
+		style.ValterGreen.Print("UNOS > ")
+		if scanner.Scan() {
+			initialTask = strings.TrimSpace(scanner.Text())
+			if initialTask != "" { break }
+		}
+	}
+
+	registerDirectorAndCreateTask(directorName, initialTask)
+
+	style.Typewriter(style.ValterCyan, "\n>> SUSTAV JE POTPUNO KONFIGURIRAN I SPREMAN.")
+	style.Typewriter(style.ValterFaint, ">> Pokrenite 'valter aktiviraj' za ulazak u Komandni Most.")
+	style.Typewriter(style.ValterCyan, ">> SMRT FAŠIZMU, SLOBODA NARODU.")
+	return nil
+}
+
+// InitializeTestEnvironment kreira predefinirano testno okruženje
+func InitializeTestEnvironment() error {
+	const testDir = "testna-kompanija"
+	const companyName = "TEJL d.o.o."
+	const directorName = "Eris Margeta"
+	const initialTask = `Dobar dan, ti si Branimir poslovođa moje tvrtke. Molim te pomozi mi osnovati tvrtku u Hrvatskoj (Rijeka, Hrvatska). Tvrtka će se zvati TEJL (tvornica elektroničkih jedinica i logike), i bavit ćemo se programiranjem. Sposobni smo raditi back end sustave, AI sustave, front end sustave ( webove, webshopove, b2b i enterprise webove te ostale web aplikacije). Pomoći ćeš mi sa zadacima oko osnivanja tvrtke. Sa točnim informacijama oko direktorske plaće te koliki su mi doprinosi i ostali troškovi tvrtke. Pomoći ćeš mi istražiti lokalno tržište i naći kakve su nam najbolje cijene da postavimo i za koje usluge. Developer mora nam napraviti web stranicu (jugoslavenski štih, web stranica za našu tvrtku nakon što nađeš usluge koje moramo raditi), marketingaš mora naći strategiju kako najbolje da dođemo do prvih poslova. Zaposli sve ljude koje smatraš da bi nam pomogli osnovati ovu vrhunsku digitalnu agenciju i doći do prvih klijenata.`
+
+	style.Header(fmt.Sprintf("KREIRANJE TESTNOG OKRUŽENJA: %s", testDir))
+
+	if err := os.MkdirAll(testDir, 0755); err != nil { return err }
+	if err := os.Chdir(testDir); err != nil { return err }
+
+	initializeCore(companyName)
+	style.Typewriter(style.ValterYellow, "\n>> Sustav zahtijeva registraciju Generalnog Direktora.")
+	style.Typewriter(style.ValterCyan, ">> Unesite Vaše puno Ime i Prezime:")
+	fmt.Printf("UNOS > %s\n", directorName)
+
+	registerDirectorAndCreateTask(directorName, initialTask)
+	style.Typewriter(style.ValterYellow, "\n>> Koji je prvi zadatak za Rukovoditelja (COO)?")
+	style.Typewriter(style.ValterCyan, ">> Opišite početni cilj tvrtke:")
+	fmt.Printf("UNOS > %s\n", initialTask)
+	
+	style.Typewriter(style.ValterCyan, "\n>> TESTNO OKRUŽENJE JE USPJEŠNO KREIRANO.")
+	style.Typewriter(style.ValterFaint, fmt.Sprintf(">> Uđite u '%s' i pokrenite 'valter aktiviraj'.", testDir))
+	style.Typewriter(style.ValterCyan, ">> SMRT FAŠIZMU, SLOBODA NARODU.")
+
+	return nil
+}
+
+// initializeCore sadrži osnovne korake inicijalizacije zajedničke za test i produkciju
+func initializeCore(companyName string) {
+	style.Typewriter(style.ValterGreen, ">> Kreiranje strukture sektora...")
+	for _, folder := range FolderStructure { os.MkdirAll(folder, 0755) }
+	for path, content := range DefaultFiles { createIfNotExists(path, content) }
+
+	configContent := fmt.Sprintf(`identity:
+  company_name: "%s"
+  system_name: "VALTER"
+  version: "4.5.4"
+energy:
+  daily_budget: 1000
+`, companyName)
+	os.WriteFile("00_SUSTAV/CONFIG.yaml", []byte(configContent), 0644)
+	style.SystemLog("WRITE", "Konfiguracija sustava zapisana.")
+
+	style.Typewriter(style.ValterYellow, "\n>> Inicijaliram Rukovoditelja (COO)...")
+	HireAgent("COO")
+}
+
+// registerDirectorAndCreateTask obavlja registraciju i kreiranje prvog zadatka
+func registerDirectorAndCreateTask(directorName, initialTask string) {
 	dirSlug := strings.ReplaceAll(strings.ToUpper(directorName), " ", "_")
 	dirPath := filepath.Join("05_LJUDI", dirSlug)
 	os.MkdirAll(filepath.Join(dirPath, "KOMUNIKACIJA"), 0755)
+
 	dosjeContent := fmt.Sprintf(`identitet:
   ime: "%s"
   titula: "Generalni Direktor"
@@ -116,21 +147,6 @@ energy:
 	os.WriteFile(filepath.Join(dirPath, "DOSJE.yaml"), []byte(dosjeContent), 0644)
 	style.Typewriter(style.ValterGreen, fmt.Sprintf(">> Direktor '%s' uspješno registriran.", directorName))
 
-	// 3. Unos prvog zadatka
-	style.Typewriter(style.ValterYellow, "\n>> Koji je prvi zadatak za Rukovoditelja (COO)?")
-	var initialTask string
-	for {
-		style.Typewriter(style.ValterCyan, ">> Opišite početni cilj tvrtke:")
-		style.ValterGreen.Print("UNOS > ")
-		if scanner.Scan() {
-			initialTask = strings.TrimSpace(scanner.Text())
-			if initialTask != "" {
-				break
-			}
-		}
-	}
-
-	// 4. Kreiranje KANAL_UPRAVA.md s prvim zadatkom
 	kanalUpravaPath := filepath.Join(dirPath, "KOMUNIKACIJA", "KANAL_UPRAVA.md")
 	initialMsg := fmt.Sprintf(`---
 DATUM: %s
@@ -144,12 +160,6 @@ ODGOVOR (Drug Branimir):
 `, time.Now().Format("02.01.2006 15:04"), directorName, initialTask)
 	os.WriteFile(kanalUpravaPath, []byte(initialMsg), 0644)
 	style.SystemLog("WRITE", fmt.Sprintf("Prvi zadatak zapisan u: %s", kanalUpravaPath))
-
-	style.Typewriter(style.ValterCyan, "\n>> SUSTAV JE POTPUNO KONFIGURIRAN I SPREMAN.")
-	style.Typewriter(style.ValterFaint, ">> Pokrenite 'valter aktiviraj' za ulazak u Komandni Most.")
-	style.Typewriter(style.ValterCyan, ">> SMRT FAŠIZMU, SLOBODA NARODU.")
-
-	return nil
 }
 
 func createIfNotExists(path string, content string) {

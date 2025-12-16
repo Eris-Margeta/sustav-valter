@@ -38,7 +38,6 @@ func main() {
 		if len(args) > 0 {
 			companyName = args[0]
 		}
-		// Poziv je sada pojednostavljen
 		runGenesis(companyName)
 
 	case "aktiviraj":
@@ -65,8 +64,12 @@ func main() {
 			os.Exit(1)
 		}
 
-	case "test":
+	case "test-stari":
 		diagnostics.RunSelfCheck()
+
+	// NOVO: Komanda za kreiranje testnog okruženja
+	case "test":
+		runTestSetup()
 
 	default:
 		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA.")
@@ -75,10 +78,17 @@ func main() {
 	}
 }
 
-// Funkcija sada prima samo jedan argument
 func runGenesis(name string) {
 	if err := genesis.InitializeSystem(name); err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> KRITIČNA GREŠKA: %v", err))
+		os.Exit(1)
+	}
+}
+
+// NOVO: Funkcija koja poziva logiku za testno okruženje
+func runTestSetup() {
+	if err := genesis.InitializeTestEnvironment(); err != nil {
+		style.Typewriter(style.ValterRed, fmt.Sprintf(">> KRITIČNA GREŠKA PRI TESTIRANJU: %v", err))
 		os.Exit(1)
 	}
 }
@@ -95,7 +105,7 @@ func runDaemon() {
 }
 
 func runStatus() {
-	style.Header("STATUS SUSTAVA (V4.5.3)")
+	style.Header("STATUS SUSTAVA (V4.5.4)")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -211,10 +221,11 @@ ODGOVOR (%s):
 }
 
 func printWelcome() {
-	style.Header("SUSTAV V.A.L.T.E.R. v4.5.3")
+	style.Header("SUSTAV V.A.L.T.E.R. v4.5.4")
 	style.Typewriter(style.ValterCyan, "Living Engine Architecture (Organic Collective)")
 	fmt.Println()
 	fmt.Println("  valter pokreni [ime tvrtke] -> Inicijalizacija sustava (interaktivno)")
+	fmt.Println("  valter test                 -> Kreira 'testna-kompanija' s predefiniranim postavkama")
 	fmt.Println("  valter aktiviraj            -> POKRETANJE SIMULACIJE (TUI)")
 	fmt.Println("  valter sastanak             -> Chat s Rukovoditeljem")
 	fmt.Println("  valter zaposli [uloga]      -> Novi agent")

@@ -218,7 +218,6 @@ func updateIntel(m MainModel, msg tea.Msg) (MainModel, tea.Cmd) {
 // --- LOGIKA I POMOĆNE FUNKCIJE ---
 
 func (m *MainModel) refreshAgentsList() {
-	// Koristimo mapu za deduplikaciju (Rješava problem "Branimir" vs "BRANIMIR")
 	uniqueSet := make(map[string]bool)
 	uniqueSet["BRANIMIR"] = true // On je uvijek tu
 
@@ -226,13 +225,11 @@ func (m *MainModel) refreshAgentsList() {
 		uniqueSet[strings.ToUpper(name)] = true
 	}
 
-	// Konverzija u slice
 	var list []string
 	for name := range uniqueSet {
 		list = append(list, name)
 	}
 
-	// Sortiranje: Branimir prvi, ostali abecedno
 	sort.Slice(list, func(i, j int) bool {
 		if list[i] == "BRANIMIR" { return true }
 		if list[j] == "BRANIMIR" { return false }
@@ -241,7 +238,6 @@ func (m *MainModel) refreshAgentsList() {
 
 	m.AgentsList = list
 	
-	// Safety check
 	if m.SelectedAgent >= len(m.AgentsList) {
 		m.SelectedAgent = 0
 	}
@@ -257,7 +253,7 @@ func (m *MainModel) loadChat() {
 	path := findChannelPath(agentID)
 
 	if path == "" {
-		m.ChatViewport.SetContent(fmt.Sprintf("Kanal nije pronađen za agenta: %s\nProvjeri postoji li mapa.", agentID))
+		m.ChatViewport.SetContent(fmt.Sprintf("Kanal nije pronađen za agenta: %s\nČekam uspostavu veze...", agentID))
 		return
 	}
 
@@ -271,27 +267,20 @@ func (m *MainModel) loadChat() {
 	strContent := string(content)
 	if strContent != m.ChatHistory {
 		m.ChatHistory = strContent
-		// Formatiranje za ljepši prikaz
 		display := strings.ReplaceAll(strContent, "---", "────────────────────")
 		m.ChatViewport.SetContent(display)
-		// Auto-scroll samo ako smo već bili na dnu ili je prvi load? 
-		// Za sad uvijek na dno jer je chat.
 		m.ChatViewport.GotoBottom()
 	}
 }
 
-// findChannelPath je sada robusnija funkcija
 func findChannelPath(agentID string) string {
 	agentID = strings.ToUpper(agentID)
 	
-	// 1. Branimir Special Case
 	if agentID == "BRANIMIR" {
-		// Prvo provjeri hardcoded putanju
 		if _, err := os.Stat("05_LJUDI"); err == nil {
 			entries, _ := os.ReadDir("05_LJUDI")
 			for _, e := range entries {
 				if e.IsDir() {
-					// Uzimamo prvi folder u ljudima (Direktor)
 					return filepath.Join("05_LJUDI", e.Name(), "KOMUNIKACIJA", "KANAL_UPRAVA.md")
 				}
 			}
@@ -299,20 +288,15 @@ func findChannelPath(agentID string) string {
 		return "" 
 	}
 
-	// 2. Traženje po sustavu (Cache bi bio bolji, ali FS walk je brz na malim projektima)
 	var foundPath string
-	
-	// Strategija: Tražimo datoteku koja sadrži ID agenta u imenu, unutar 00_SUSTAV ili sektora
 	targetName := fmt.Sprintf("KANAL_%s.md", agentID)
 	
 	filepath.WalkDir(".", func(p string, d os.DirEntry, err error) error {
-		if foundPath != "" { return filepath.SkipAll } // Našli smo, prekid
+		if foundPath != "" { return filepath.SkipAll }
 		if d.IsDir() {
 			if d.Name() == ".git" || d.Name() == "node_modules" { return filepath.SkipDir }
 			return nil
 		}
-		
-		// Case insensitive comparison
 		if strings.EqualFold(d.Name(), targetName) {
 			foundPath = p
 			return filepath.SkipAll
@@ -353,8 +337,6 @@ func (m *MainModel) sendMessage(msg string) {
 
 func (m *MainModel) refreshReportList() {
 	var files []string
-	
-	// Traži u TASK_LISTE (svim)
 	candidates := []string{"04_TEHNIKA/TASK_LISTE", "01_UPRAVA/TASK_LISTE", "02_FINANCIJE/TASK_LISTE"}
 	for _, dir := range candidates {
 		entries, _ := os.ReadDir(dir)
@@ -387,10 +369,8 @@ func (m MainModel) View() string {
 	if m.Quitting { return "Sustav Valter isključen.\n" }
 	if m.Width == 0 { return "Loading..." }
 
-	// 1. ZAGLAVLJE
 	header := renderHeader(m)
 
-	// 2. TAB CONTENT
 	var content string
 	switch m.ActiveTab {
 	case 0:
@@ -405,7 +385,6 @@ func (m MainModel) View() string {
 }
 
 func renderHeader(m MainModel) string {
-	// Status Bar
 	phase := fmt.Sprintf("⚙️ FAZA: %s", m.WorldState.Phase)
 	energy := fmt.Sprintf("⚡ %d/%d AP", m.WorldState.Energy.CurrentAP, m.WorldState.Energy.MaxAP)
 	
@@ -419,7 +398,6 @@ func renderHeader(m MainModel) string {
 		),
 	)
 
-	// Tabs
 	tabs := []string{"[ F1: NADZOR ]", "[ F2: KOMUNIKACIJA ]", "[ F3: IZVJEŠĆA ]"}
 	var renderedTabs []string
 	for i, t := range tabs {
@@ -438,18 +416,12 @@ func renderOverwatch(m MainModel) string {
 	// Grid agenata
 	var agentBoxes []string
 	
-	// Sortiranje za konzistentnost
-	// Pretvaramo mapu u slice i normaliziramo imena za prikaz
 	var agents []*world.AgentRuntime
 	for _, a := range m.WorldState.Agents { 
-		// Hack: Ako u mapi imamo i "Branimir" i "BRANIMIR", preskačemo lowercase duplikat
-		// Ali sada u refreshAgentsList koristimo ToUpper pa je ok.
-		// Ovdje u WorldState mapi mogu postojati oba ključa.
-		// Rješenje: Renderiraj sve, ali pokušaj spojiti vizualno.
-		// Ili jednostavnije: Ignoriraj "Branimir" ako postoji "BRANIMIR".
+		// Hack za ignoriranje "Branimir" vs "BRANIMIR"
 		if a.Name == "Branimir" {
 			if _, ok := m.WorldState.Agents["BRANIMIR"]; ok {
-				continue // Preskoči lowercase duplikat
+				continue 
 			}
 		}
 		agents = append(agents, a) 
@@ -464,7 +436,6 @@ func renderOverwatch(m MainModel) string {
 	for _, a := range agents {
 		color := GetStatusColor(a.Status)
 		
-		// Status icon
 		icon := "💤"
 		if a.Status == "RAD" { icon = "⚡" }
 		if a.Status == "KOMUNIKACIJA" { icon = "💬" }
@@ -481,10 +452,9 @@ func renderOverwatch(m MainModel) string {
 		agentBoxes = append(agentBoxes, box)
 	}
 
-	// Ručni wrap (jednostavni)
 	rows := ""
 	currentRow := ""
-	itemsPerRow := (m.Width / 36) // Cca 34 width per box incl margin
+	itemsPerRow := (m.Width / 36)
 	if itemsPerRow < 1 { itemsPerRow = 1 }
 
 	for i, box := range agentBoxes {
@@ -495,25 +465,38 @@ func renderOverwatch(m MainModel) string {
 		}
 	}
 
-	// Logovi (Split Screen)
-	// Izračun visine: Ukupna - Header - Agenti
+	// Logovi (Split Screen) s FIX-om za visinu
 	rowsHeight := lipgloss.Height(rows)
-	headerHeight := 8 // Cca
+	headerHeight := 8 
 	logHeight := m.Height - rowsHeight - headerHeight - 2
 	if logHeight < 6 { logHeight = 6 }
 
 	halfWidth := (m.Width / 2) - 4
 	
-	// Activity Log
+	// FIX: Slice log array prije rendera da ne overflowa
+	logContentHeight := logHeight - 2 // Minus border
+
+	getLastNLogs := func(logs []string) string {
+		start := 0
+		if len(logs) > logContentHeight {
+			start = len(logs) - logContentHeight
+		}
+		// Truncate svakog retka
+		var clipped []string
+		for _, l := range logs[start:] {
+			clipped = append(clipped, Truncate(l, halfWidth-4))
+		}
+		return strings.Join(clipped, "\n")
+	}
+
 	actTitle := LogTitleStyle.Render("AKTIVNOSTI SUSTAVA")
-	actContent := strings.Join(m.ActivityLogs, "\n")
+	actContent := getLastNLogs(m.ActivityLogs)
 	actBox := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(ColorCRTGreen).Width(halfWidth).Height(logHeight).Render(
 		actTitle + "\n" + actContent,
 	)
 
-	// Debug Log
 	debTitle := LogTitleStyle.Foreground(ColorDim).Render("DEBUG KONZOLA")
-	debContent := strings.Join(m.DebugLogs, "\n")
+	debContent := getLastNLogs(m.DebugLogs)
 	debBox := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(ColorDim).Width(halfWidth).Height(logHeight).Render(
 		debTitle + "\n" + lipgloss.NewStyle().Foreground(ColorDim).Render(debContent),
 	)
@@ -596,3 +579,4 @@ func Start() error {
 	}
 	return nil
 }
+

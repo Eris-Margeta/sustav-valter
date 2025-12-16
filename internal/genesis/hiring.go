@@ -13,7 +13,11 @@ import (
 // HireAgent inicijalizira novog digitalnog radnika koristeći Blueprint
 func HireAgent(roleKey string) error {
 	// 1. Dohvati Blueprint iz Kataloga
-	blueprint, _ := GetBlueprint(strings.ToUpper(roleKey))
+	blueprint, ok := GetBlueprint(strings.ToUpper(roleKey))
+	if !ok {
+		// Ako uloga ne postoji, vraćamo grešku da ne kreiramo "GENERIC" smeće
+		return fmt.Errorf("uloga '%s' nije pronađena u katalogu", roleKey)
+	}
 	
 	slug := strings.ToUpper(strings.ReplaceAll(blueprint.RoleName, " ", "_"))
 	
@@ -39,8 +43,7 @@ func HireAgent(roleKey string) error {
 		return fmt.Errorf("sector error: %w", err)
 	}
 
-	// 4. GENERIRANJE DOSJE-a (Osobnost + Instrukcije)
-	// Ovdje ugrađujemo "Sandboxing" pravila direktno u DNK agenta.
+	// 4. GENERIRANJE DOSJE-a
 	dosjePath := filepath.Join(agentHome, "DOSJE.yaml")
 	
 	fullPrompt := fmt.Sprintf(`%s
@@ -76,11 +79,37 @@ status: "AKTIVAN"
 		return err
 	}
 
-	// 5. Inicijalni Zadatak
+	// 5. KREIRANJE KOMUNIKACIJSKOG KANALA (FIX)
+	// Ovo osigurava da TUI odmah vidi chat, a ne da čekamo da agent nešto napiše.
+	channelName := fmt.Sprintf("KANAL_%s.md", slug)
+	channelPath := filepath.Join(blueprint.Sector, channelName)
+	
+	initialChat := fmt.Sprintf(`---
+DATUM: %s
+POŠILJATELJ: Sustav V.A.L.T.E.R.
+PRIMATELJ: %s
+PREDMET: Aktiviranje kanala
+
+Ovo je službeni kanal za komunikaciju s Upravom.
+Čekam prve naredbe.
+
+ODGOVOR (%s): 
+`, time.Now().Format("02.01.2006 15:04"), blueprint.RoleName, blueprint.RoleName)
+
+	// Ne želimo pregaziti ako već postoji (možda smo ponovno zaposlili istog)
+	if _, err := os.Stat(channelPath); os.IsNotExist(err) {
+		if err := os.WriteFile(channelPath, []byte(initialChat), 0644); err != nil {
+			style.SystemLog("ERROR", fmt.Sprintf("Ne mogu kreirati kanal: %v", err))
+		} else {
+			style.SystemLog("COMMS", fmt.Sprintf("Kanal uspostavljen: %s", channelPath))
+		}
+	}
+
+	// 6. Inicijalni Zadatak
 	taskPath := filepath.Join(agentHome, "MEMORIJA", "00_PRVI_ZADATAK.md")
 	os.WriteFile(taskPath, []byte("# TVOJ PRVI ZADATAK\n\n"+blueprint.InitialTask), 0644)
 
-	// 6. Obavijest Upravi
+	// 7. Obavijest Upravi
 	style.SystemLog("HR", fmt.Sprintf("Agent %s je spreman.", blueprint.RoleName))
 	return nil
 }
@@ -88,3 +117,4 @@ status: "AKTIVAN"
 func indent(s, prefix string) string {
 	return prefix + strings.ReplaceAll(s, "\n", "\n"+prefix)
 }
+

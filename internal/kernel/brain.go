@@ -6,11 +6,13 @@ import (
 	"os"
 	"strings"
 	"time"
- "github.com/Eris-Margeta/sustav-valter/internal/genesis" 
+
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
+	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
 	"github.com/Eris-Margeta/sustav-valter/internal/providers"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
 	"github.com/Eris-Margeta/sustav-valter/internal/tools"
+	"github.com/Eris-Margeta/sustav-valter/internal/world"
 )
 
 // Brain predstavlja kognitivnu jedinicu sustava
@@ -22,9 +24,9 @@ type Brain struct {
 
 // BrainState služi za pamćenje dokle smo došli (Checkpoint)
 type BrainState struct {
-	ActiveRequest string   `json:"active_request"` // Originalni upit korisnika
-	History       string   `json:"history"`        // Akumulirani prompt (misli + rezultati alata)
-	Iteration     int      `json:"iteration"`      // Trenutni korak
+	ActiveRequest string    `json:"active_request"` // Originalni upit korisnika
+	History       string    `json:"history"`        // Akumulirani prompt (misli + rezultati alata)
+	Iteration     int       `json:"iteration"`      // Trenutni korak
 	LastUpdate    time.Time `json:"last_update"`
 }
 
@@ -38,7 +40,7 @@ func InitializeBrain() (*Brain, error) {
 	}
 
 	limiter := NewRateLimiter(cfg.AI.RPM)
-	limiter.SafetyBuffer = 2 * time.Second
+	limiter.SafetyBuffer = 1 * time.Second
 
 	var provider providers.Provider
 
@@ -73,18 +75,15 @@ func InitializeBrain() (*Brain, error) {
 
 // Think implementira ReAct petlju (Reasoning + Acting)
 func (b *Brain) Think(systemPrompt string, userPrompt string, contextData string) (string, error) {
-	// 1. PROVJERA POSTOJEĆEG STANJA (Resume capability)
 	state, err := b.loadState()
 	var currentPrompt string
 	var startIteration int
 
-	// Ako imamo spremljeno stanje i ono je za ISTI upit i nije staro (npr. < 30 min)
 	if err == nil && state.ActiveRequest == userPrompt && time.Since(state.LastUpdate) < 30*time.Minute {
 		style.SystemLog("MEMORY", fmt.Sprintf("Nastavljam prethodni proces (Korak %d)", state.Iteration))
 		currentPrompt = state.History
 		startIteration = state.Iteration
 	} else {
-		// Inače krećemo ispočetka
 		currentPrompt = fmt.Sprintf(`
 %s
 
@@ -97,20 +96,25 @@ UPIT KORISNIKA: %s
 		startIteration = 0
 	}
 
-	maxIterations := 10 // Povećali smo malo limit za složene zadatke
+	// Povećan limit da agenti stignu odraditi složene zadatke
+	maxIterations := 25 
 	iteration := startIteration
 
 	for {
 		iteration++
 		if iteration > maxIterations {
-			b.clearState() // Brišemo stanje da ne zapnemo vječno
+			b.clearState()
 			return "Prekid: Dosegnut maksimalan broj kognitivnih ciklusa.", nil
+		}
+
+		// 1. NAPLATA RAZMIŠLJANJA (Svaki loop košta)
+		if !world.SpendEnergy("THINK") {
+			return "Prekid: Nestalo energije usred misli.", nil
 		}
 
 		b.Limiter.Wait()
 		style.SystemLog("THINK", fmt.Sprintf("Ciklus obrade %d/%d...", iteration, maxIterations))
 
-		// Zapisujemo trenutno stanje PRIJE poziva AI-a (u slučaju da AI pukne)
 		b.saveState(userPrompt, currentPrompt, iteration)
 
 		response, err := b.Provider.GenerateContent(currentPrompt, nil)
@@ -127,6 +131,16 @@ UPIT KORISNIKA: %s
 				fc := part.FunctionCall
 				style.SystemLog("ACTION", fmt.Sprintf("Kibernetički nalog: %s", fc.Name))
 
+				// 2. NAPLATA ALATA
+				actionType := "ACTION"
+				if fc.Name == "google_search" { actionType = "SEARCH" }
+				if fc.Name == "write_file" { actionType = "WRITE" }
+				if fc.Name == "hire_agent" { actionType = "HIRE" }
+				
+				if !world.SpendEnergy(actionType) {
+					return fmt.Sprintf("Prekid: Nema dovoljno energije za alat %s.", fc.Name), nil
+				}
+
 				result, err := b.executeTool(fc)
 				
 				outputEntry := fmt.Sprintf("\n[SUSTAV: Rezultat alata '%s']\n%s\n", fc.Name, result)
@@ -140,14 +154,13 @@ UPIT KORISNIKA: %s
 		}
 
 		if !hasFunctionCall {
-			b.clearState() // Gotovo je, brišemo checkpoint
+			b.clearState()
 			return response.Text(), nil
 		}
 
 		currentPrompt += toolOutputs.String()
 		currentPrompt += "\n[INSTRUKCIJA]: Analiziraj rezultat alata. Ako imaš dovoljno informacija, napiši konačan odgovor. Ako ne, pozovi sljedeći alat."
 		
-		// Spremamo stanje NAKON alata (tako da u idućem krugu znamo rezultate)
 		b.saveState(userPrompt, currentPrompt, iteration)
 	}
 }
@@ -180,7 +193,6 @@ func (b *Brain) clearState() {
 	_ = os.Remove(BrainStateFile)
 }
 
-// executeTool mapira ime funkcije iz JSON-a na stvarnu Go funkciju
 func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 	switch fc.Name {
 	case "write_file":
@@ -208,7 +220,6 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 		roleID, ok := fc.Args["role_id"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za hire_agent") }
 		
-		// Pozivamo hiring logiku
 		if err := genesis.HireAgent(roleID); err != nil {
 			return fmt.Sprintf("GREŠKA PRI ZAPOŠLJAVANJU: %v", err), nil
 		}
@@ -218,15 +229,12 @@ func (b *Brain) executeTool(fc *providers.FunctionCall) (string, error) {
 		query, ok := fc.Args["query"].(string)
 		if !ok { return "", fmt.Errorf("neispravni argumenti za google_search") }
 		
-		// Pozivamo našu novu funkciju s cache-om
-		// Koristimo API ključeve iz konfiguracije
 		return tools.PerformGoogleSearch(
 			query, 
 			b.Config.AI.Keys.GoogleSearchKey, 
 			b.Config.AI.Keys.GoogleSearchCX,
 		)	
 	default:
-
 		return "", fmt.Errorf("nepoznat alat: %s", fc.Name)
 	}
 }

@@ -46,16 +46,36 @@ func Live(brain *kernel.Brain, agentID string) {
 		goal = fmt.Sprintf("Radi: %s", filepath.Base(activeTask))
 	}
 
-	// Ažuriraj globalno stanje (za TUI)
 	world.UpdateAgentStatus(identity.Name, identity.RoleID, status, goal)
 
-	// Ako nema posla i nismo u moodu za proaktivnost, preskoči da štediš energiju
-	// (Možemo ovo maknuti ako želimo da troši energiju na "razmišljanje o ničemu")
+	// LOGIKA BUĐENJA (Anti-Laziness Patch)
+	// Ako agent nema posla, provjeri je li novi i treba li se javiti šefu.
 	if inboxState != comms.StatusAgentTurn && activeTask == "" {
-		// Ovdje bi išla logika za "Self-Improvement" (Rast)
+		if agentID != "BRANIMIR" {
+			// Provjera: Je li kanal gotovo prazan (samo header)?
+			info, err := os.Stat(identity.ChannelPath)
+			if err == nil && info.Size() < 200 {
+				// Agent se javlja na dužnost
+				if world.SpendEnergy("WRITE") {
+					msg := fmt.Sprintf("Druže Rukovoditelju, agent %s je na položaju. Mape su prazne. Molim radne zadatke (kreirajte task datoteku).", identity.RoleName)
+					
+					tools.AppendMessageToChannel(
+						identity.ChannelPath,
+						identity.Name,
+						identity.RoleName,
+						"Rukovoditelj Uprave",
+						"Prijava na dužnost",
+						msg,
+					)
+					monitor.AddActivityLog(fmt.Sprintf("%s: Prijavio se na dužnost.", identity.Name))
+					return
+				}
+			}
+		}
 		return 
 	}
 
+	// Za svaki LLM poziv moramo imati energiju za bar 1 misao
 	if !world.SpendEnergy("THINK") {
 		return
 	}
@@ -67,12 +87,11 @@ func Live(brain *kernel.Brain, agentID string) {
 		userPrompt = fmt.Sprintf("NOVA PORUKA:\n%s\n\nAnaliziraj i odgovori.", lastMsg)
 	} else if activeTask != "" {
 		taskContent, _ := tools.ReadFile(activeTask)
-		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak.", activeTask, taskContent)
+		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak. OBAVEZNO koristi alate (write_file, run_shell) za stvarni rad.", activeTask, taskContent)
 	}
 
 	monitor.AddActivityLog(fmt.Sprintf("%s: %s", identity.Name, goal))
 	
-	// Koristimo tools za dohvat konteksta
 	fsTree, _ := tools.GetDirectoryTree(".")
 	
 	response, err := brain.Think(systemPrompt, userPrompt, fsTree)
@@ -124,20 +143,28 @@ func checkInbox(id *AgentIdentity) (comms.ChannelStatus, string) {
 }
 
 func checkTasks(id *AgentIdentity) string {
-	// Traži folder TASK_LISTE unutar sektora (npr. 04_TEHNIKA/TASK_LISTE)
 	parts := strings.Split(id.SectorPath, string(os.PathSeparator))
 	if len(parts) == 0 { return "" }
 	
-	taskDir := filepath.Join(parts[0], "TASK_LISTE")
-	entries, err := os.ReadDir(taskDir)
-	if err != nil { return "" }
-	
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
-			content, _ := os.ReadFile(filepath.Join(taskDir, entry.Name()))
-			// Ako zadatak NIJE gotov, vrati ga kao aktivnog
-			if !strings.Contains(string(content), "[GOTOVO]") && !strings.Contains(string(content), "Status: Riješeno") {
-				return filepath.Join(taskDir, entry.Name())
+	// Traži folder TASK_LISTE
+	candidates := []string{
+		filepath.Join(id.SectorPath, "TASK_LISTE"),
+		filepath.Join(filepath.Dir(id.SectorPath), "TASK_LISTE"),
+		filepath.Join("04_TEHNIKA", "TASK_LISTE"), // Fallback
+		filepath.Join("02_FINANCIJE", "TASK_LISTE"), // Fallback
+	}
+
+	for _, taskDir := range candidates {
+		entries, err := os.ReadDir(taskDir)
+		if err != nil { continue }
+		
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
+				path := filepath.Join(taskDir, entry.Name())
+				content, _ := os.ReadFile(path)
+				if !strings.Contains(string(content), "[GOTOVO]") && !strings.Contains(string(content), "Status: Riješeno") {
+					return path
+				}
 			}
 		}
 	}

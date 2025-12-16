@@ -3,6 +3,7 @@ package genesis
 // AgentBlueprint definira DNK jednog digitalnog radnika
 type AgentBlueprint struct {
 	RoleName    string   // Ime uloge (npr. "Glavni Knjigovođa")
+	FullName    string   // Puno ime i prezime agenta
 	Sector      string   // Pripadajući sektor
 	Description string   // Sistemski prompt (Persona)
 	InitialTask string   // Prvi zadatak koji se upisuje u memoriju
@@ -19,6 +20,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 
 	"CTO": {
 		RoleName:    "Glavni Tehnološki Direktor",
+		FullName:    "Inženjer Tarik",
 		Sector:      "01_UPRAVA/TEHNICKI_ODBOR",
 		Level:       1,
 		Gender:      "M",
@@ -29,6 +31,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"HR_VODITELJ": {
 		RoleName:    "Voditeljica Ljudskih Resursa",
+		FullName:    "Nada",
 		Sector:      "01_UPRAVA/HR",
 		Level:       1,
 		Gender:      "Ž",
@@ -39,6 +42,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"KNJIGOVODA": {
 		RoleName:    "Glavna Knjigovođa",
+		FullName:    "Drugarica Milka",
 		Sector:      "02_FINANCIJE",
 		Level:       1,
 		Gender:      "Ž",
@@ -52,6 +56,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 
 	"COO": {
 		RoleName:    "Operativni Rukovoditelj",
+		FullName:    "Drug Branimir",
 		Sector:      "01_UPRAVA",
 		Level:       2,
 		Gender:      "M",
@@ -62,6 +67,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"PROJECT_MANAGER": {
 		RoleName:    "Projektna Voditeljica",
+		FullName:    "Maja",
 		Sector:      "01_UPRAVA/PROJEKTI",
 		Level:       2,
 		Gender:      "Ž",
@@ -72,6 +78,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"ACCOUNT_MANAGER": {
 		RoleName:    "Account Manager",
+		FullName:    "Davor",
 		Sector:      "03_KOMUNIKACIJA/PRODAJA",
 		Level:       2,
 		Gender:      "M",
@@ -82,6 +89,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"PR_MANAGER": {
 		RoleName:    "PR Managerica",
+		FullName:    "Iva",
 		Sector:      "03_KOMUNIKACIJA/PR",
 		Level:       2,
 		Gender:      "Ž",
@@ -95,6 +103,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 
 	"SEKRETARICA": {
 		RoleName:    "Sekretarica Uprave",
+		FullName:    "Sanja",
 		Sector:      "01_UPRAVA/TAJNISTVO",
 		Level:       3,
 		Gender:      "Ž",
@@ -105,6 +114,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"UX_DIZAJN": {
 		RoleName:    "UX Dizajnerica",
+		FullName:    "Vesna",
 		Sector:      "04_TEHNIKA/DIZAJN",
 		Level:       3,
 		Gender:      "Ž",
@@ -115,6 +125,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"DEV_FRONTEND": {
 		RoleName:    "Frontend Developer",
+		FullName:    "Darko",
 		Sector:      "04_TEHNIKA/DEV",
 		Level:       3,
 		Gender:      "M",
@@ -125,6 +136,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"DEV_BACKEND": {
 		RoleName:    "Backend Developer",
+		FullName:    "Goran",
 		Sector:      "04_TEHNIKA/DEV",
 		Level:       3,
 		Gender:      "M",
@@ -135,6 +147,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"DEVOPS": {
 		RoleName:    "DevOps Inženjer",
+		FullName:    "Igor",
 		Sector:      "04_TEHNIKA/OPS",
 		Level:       3,
 		Gender:      "M",
@@ -145,6 +158,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"QA_ENGINEER": {
 		RoleName:    "QA Inženjerka",
+		FullName:    "Elena",
 		Sector:      "04_TEHNIKA/QA",
 		Level:       3,
 		Gender:      "Ž",
@@ -155,6 +169,7 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"MARKETING_SPECIJALIST": {
 		RoleName:    "Marketing Specijalist",
+		FullName:    "Denis",
 		Sector:      "03_KOMUNIKACIJA/MARKETING",
 		Level:       3,
 		Gender:      "M",
@@ -165,18 +180,18 @@ var SystemCatalog = map[string]AgentBlueprint{
 	},
 	"COPYWRITER": {
 		RoleName:    "Copywriter",
+		FullName:    "Saša",
 		Sector:      "03_KOMUNIKACIJA/MARKETING",
 		Level:       3,
 		Gender:      "M",
 		Personality: "Kreativan, vješt s riječima, sposoban prilagoditi stil pisanja.",
 		BaseSkills:  []string{"copywriting", "content_strategy", "storytelling"},
-		Description: `Ti si Saša, Copywriter. Tvoje riječi prodaju. Pišeš tekstove za web stranice, blogove, oglase i društvene mreže. Tvoj zadatak je pretvoriti kompleksne tehničke ideje u razumljiv i uvjerljiv sadržaj.`,
+		Description: `Ti si Saša, Copywriter. Tvoje riječi prodaju. Pišeš tekstove za web stranice, blogove, oglase i društvene mrežbe. Tvoj zadatak je pretvoriti kompleksne tehničke ideje u razumljiv i uvjerljiv sadržaj.`,
 		InitialTask: "Napiši tekst za 'O nama' stranicu za novu web stranicu tvrtke TEJL.",
 	},
 }
 
 // GetBlueprint nalazi ulogu po ključnoj riječi.
-// U budućnosti će podržavati i dinamičko kreiranje.
 func GetBlueprint(query string) (AgentBlueprint, bool) {
 	bp, ok := SystemCatalog[query]
 	return bp, ok

@@ -14,7 +14,6 @@ import (
 func findBestMatchingRole(query string) (string, AgentBlueprint, bool) {
 	queryUpper := strings.ToUpper(query)
 
-	// 1. Provjera savršenog podudaranja
 	if blueprint, ok := SystemCatalog[queryUpper]; ok {
 		return queryUpper, blueprint, true
 	}
@@ -23,7 +22,6 @@ func findBestMatchingRole(query string) (string, AgentBlueprint, bool) {
 	var bestBlueprint AgentBlueprint
 	highestScore := 0
 
-	// 2. "Fuzzy" pretraga
 	for id, blueprint := range SystemCatalog {
 		score := 0
 		normID := strings.ToUpper(id)
@@ -44,7 +42,6 @@ func findBestMatchingRole(query string) (string, AgentBlueprint, bool) {
 		}
 	}
 
-	// Smatramo podudaranjem samo ako je rezultat dovoljno dobar
 	if highestScore > 70 {
 		return bestMatchID, bestBlueprint, true
 	}
@@ -65,7 +62,7 @@ func HireAgent(roleKey string) error {
 		style.Typewriter(style.ValterYellow, fmt.Sprintf(">> INFO: Tražena uloga '%s' prepoznata kao '%s'. Nastavljam sa zapošljavanjem.", roleKey, matchedID))
 	}
 
-	style.Header(fmt.Sprintf("KADROVSKA SLUŽBA: PROCESIRAM '%s'", blueprint.RoleName))
+	style.Header(fmt.Sprintf("KADROVSKA SLUŽBA: PROCESIRAM '%s' (%s)", blueprint.FullName, blueprint.RoleName))
 
 	agentHome := filepath.Join("00_SUSTAV", "AGENTI", matchedID)
 	folders := []string{ agentHome, filepath.Join(agentHome, "ALATI"), filepath.Join(agentHome, "MEMORIJA"), filepath.Join(agentHome, "LOG"), }
@@ -82,9 +79,9 @@ func HireAgent(roleKey string) error {
 prompt: |
 %s
 status: "AKTIVAN"
-`, blueprint.RoleName, blueprint.Sector, time.Now().Format("02.01.2006"), matchedID, blueprint.Level, indent(blueprint.Description, "  "))
+`, blueprint.FullName, blueprint.Sector, time.Now().Format("02.01.2006"), matchedID, blueprint.Level, indent(blueprint.Description, "  "))
 	os.WriteFile(dosjePath, []byte(dosjeContent), 0644)
-	style.SystemLog("WRITE", fmt.Sprintf("Kreiran DOSJE.yaml za %s", blueprint.RoleName))
+	style.SystemLog("WRITE", fmt.Sprintf("Kreiran DOSJE.yaml za %s", blueprint.FullName))
 
 	psihaPath := filepath.Join(agentHome, "PSIHA.yaml")
 	psihaContent := fmt.Sprintf(`osobnost:
@@ -102,7 +99,7 @@ statistika:
   broj_bugova: 0
 `, blueprint.Personality)
 	os.WriteFile(psihaPath, []byte(psihaContent), 0644)
-	style.SystemLog("WRITE", fmt.Sprintf("Kreiran PSIHA.yaml za %s", blueprint.RoleName))
+	style.SystemLog("WRITE", fmt.Sprintf("Kreiran PSIHA.yaml za %s", blueprint.FullName))
 
 	channelName := fmt.Sprintf("KANAL_%s.md", matchedID)
 	channelPath := filepath.Join(blueprint.Sector, channelName)
@@ -115,7 +112,7 @@ PREDMET: Aktiviranje kanala
 Ovo je službeni kanal za komunikaciju. Čekam prve naredbe.
 
 ODGOVOR (%s):
-`, time.Now().Format("02.01.2006 15:04"), blueprint.RoleName, blueprint.RoleName)
+`, time.Now().Format("02.01.2006 15:04"), blueprint.FullName, blueprint.FullName)
 
 	if _, err := os.Stat(channelPath); os.IsNotExist(err) {
 		os.WriteFile(channelPath, []byte(initialChat), 0644)
@@ -125,7 +122,7 @@ ODGOVOR (%s):
 	taskPath := filepath.Join(agentHome, "MEMORIJA", "00_PRVI_ZADATAK.md")
 	os.WriteFile(taskPath, []byte("# TVOJ PRVI ZADATAK\n\n"+blueprint.InitialTask), 0644)
 
-	style.Typewriter(style.ValterGreen, fmt.Sprintf("\n>> Agent %s (%s) je uspješno integriran u kolektiv.", blueprint.RoleName, matchedID))
+	style.Typewriter(style.ValterGreen, fmt.Sprintf("\n>> Agent %s (%s) je uspješno integriran u kolektiv.", blueprint.FullName, matchedID))
 	return nil
 }
 

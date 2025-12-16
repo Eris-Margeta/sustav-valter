@@ -14,10 +14,10 @@ import (
 // FolderStructure definira hijerarhiju direktorija koju Valter gradi
 var FolderStructure = []string{
 	"00_SUSTAV/CACHE", "00_SUSTAV/LOGOVI", "00_SUSTAV/AGENTI",
-	"01_UPRAVA/STRATEGIJA", "01_UPRAVA/ODLUKE", "01_UPRAVA/TASK_LISTE",
+	"01_UPRAVA/STRATEGIJA", "01_UPRAVA/ODLUKE", "01_UPRAVA/TASK_LISTE", "01_UPRAVA/PROJEKTI", "01_UPRAVA/HR", "01_UPRAVA/TEHNICKI_ODBOR", "01_UPRAVA/TAJNISTVO",
 	"02_FINANCIJE/ULAZNI_RACUNI", "02_FINANCIJE/IZLAZNI_RACUNI", "02_FINANCIJE/PLACE",
-	"03_KOMUNIKACIJA/INBOX", "03_KOMUNIKACIJA/OUTBOX", "03_KOMUNIKACIJA/MARKETING",
-	"04_TEHNIKA/DEV", "04_TEHNIKA/QA", "04_TEHNIKA/OPS", "04_TEHNIKA/TASK_LISTE",
+	"03_KOMUNIKACIJA/INBOX", "03_KOMUNIKACIJA/OUTBOX", "03_KOMUNIKACIJA/MARKETING", "03_KOMUNIKACIJA/PRODAJA", "03_KOMUNIKACIJA/PR",
+	"04_TEHNIKA/DEV", "04_TEHNIKA/QA", "04_TEHNIKA/OPS", "04_TEHNIKA/TASK_LISTE", "04_TEHNIKA/DIZAJN",
 	"05_LJUDI",
 	"99_ZNANJE/PROCEDURE",
 }
@@ -49,7 +49,6 @@ func InitializeSystem(companyName string) error {
 		}
 	}
 
-	// Interna funkcija koja sadrži zajedničku logiku
 	initializeCore(companyName)
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -104,7 +103,7 @@ func InitializeTestEnvironment() error {
 	registerDirectorAndCreateTask(directorName, initialTask)
 	style.Typewriter(style.ValterYellow, "\n>> Koji je prvi zadatak za Rukovoditelja (COO)?")
 	style.Typewriter(style.ValterCyan, ">> Opišite početni cilj tvrtke:")
-	fmt.Printf("UNOS > %s\n", initialTask)
+	fmt.Printf("UNOS > [Inicijalni zadatak učitan automatski]\n")
 	
 	style.Typewriter(style.ValterCyan, "\n>> TESTNO OKRUŽENJE JE USPJEŠNO KREIRANO.")
 	style.Typewriter(style.ValterFaint, fmt.Sprintf(">> Uđite u '%s' i pokrenite 'valter aktiviraj'.", testDir))
@@ -113,7 +112,7 @@ func InitializeTestEnvironment() error {
 	return nil
 }
 
-// initializeCore sadrži osnovne korake inicijalizacije zajedničke za test i produkciju
+// initializeCore sadrži osnovne korake inicijalizacije
 func initializeCore(companyName string) {
 	style.Typewriter(style.ValterGreen, ">> Kreiranje strukture sektora...")
 	for _, folder := range FolderStructure { os.MkdirAll(folder, 0755) }
@@ -122,7 +121,7 @@ func initializeCore(companyName string) {
 	configContent := fmt.Sprintf(`identity:
   company_name: "%s"
   system_name: "VALTER"
-  version: "4.5.4"
+  version: "4.5.5"
 energy:
   daily_budget: 1000
 `, companyName)
@@ -135,9 +134,10 @@ energy:
 
 // registerDirectorAndCreateTask obavlja registraciju i kreiranje prvog zadatka
 func registerDirectorAndCreateTask(directorName, initialTask string) {
+	// Kreiraj direktorski folder (za osobne stvari)
 	dirSlug := strings.ReplaceAll(strings.ToUpper(directorName), " ", "_")
 	dirPath := filepath.Join("05_LJUDI", dirSlug)
-	os.MkdirAll(filepath.Join(dirPath, "KOMUNIKACIJA"), 0755)
+	os.MkdirAll(filepath.Join(dirPath, "BILJESKE"), 0755) // Folder za osobne bilješke, ne za komunikaciju
 
 	dosjeContent := fmt.Sprintf(`identitet:
   ime: "%s"
@@ -146,20 +146,34 @@ func registerDirectorAndCreateTask(directorName, initialTask string) {
 `, directorName)
 	os.WriteFile(filepath.Join(dirPath, "DOSJE.yaml"), []byte(dosjeContent), 0644)
 	style.Typewriter(style.ValterGreen, fmt.Sprintf(">> Direktor '%s' uspješno registriran.", directorName))
+	
+	// PRONAĐI ISPRAVAN KANAL OD COO-a
+	cooBlueprint, _ := GetBlueprint("COO")
+	kanalCooPath := filepath.Join(cooBlueprint.Sector, "KANAL_COO.md")
 
-	kanalUpravaPath := filepath.Join(dirPath, "KOMUNIKACIJA", "KANAL_UPRAVA.md")
+	// UPISI PRVU PORUKU U KANAL OD COO-a
 	initialMsg := fmt.Sprintf(`---
 DATUM: %s
 POŠILJATELJ: %s (Generalni Direktor)
-PRIMATELJ: Drug Branimir (COO)
+PRIMATELJ: %s
 PREDMET: Inicijalni radni nalog
 
 %s
 
-ODGOVOR (Drug Branimir): 
-`, time.Now().Format("02.01.2006 15:04"), directorName, initialTask)
-	os.WriteFile(kanalUpravaPath, []byte(initialMsg), 0644)
-	style.SystemLog("WRITE", fmt.Sprintf("Prvi zadatak zapisan u: %s", kanalUpravaPath))
+ODGOVOR (%s): 
+`, time.Now().Format("02.01.2006 15:04"), directorName, cooBlueprint.FullName, initialTask, cooBlueprint.FullName)
+	
+	// Koristimo O_APPEND da ne pregazimo inicijalnu poruku od sustava
+	f, err := os.OpenFile(kanalCooPath, os.O_APPEND|os.O_WRONLY, 0644)
+	if err == nil {
+		defer f.Close()
+		f.WriteString("\n" + initialMsg)
+	} else {
+		// Fallback ako datoteka ne postoji, kreiraj je
+		os.WriteFile(kanalCooPath, []byte(initialMsg), 0644)
+	}
+
+	style.SystemLog("WRITE", fmt.Sprintf("Prvi zadatak zapisan u službeni kanal Rukovoditelja: %s", kanalCooPath))
 }
 
 func createIfNotExists(path string, content string) {

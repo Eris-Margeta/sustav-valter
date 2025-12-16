@@ -9,7 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Config struktura
+// Config struktura - V3.0 (Energy Update)
 type Config struct {
 	Identity struct {
 		CompanyName string `yaml:"company_name"`
@@ -17,19 +17,20 @@ type Config struct {
 		Version     string `yaml:"version"`
 	} `yaml:"identity"`
 
-	Limits struct {
-		DailyBudget float64 `yaml:"daily_budget"`
-	} `yaml:"limits"`
+	// NOVO: Energetski budžet sustava
+	Energy struct {
+		DailyBudget int     `yaml:"daily_budget"` // Ukupno AP-a za 24h (npr. 1000)
+		SleepMode   bool    `yaml:"sleep_mode"`   // Ako je true, sustav ne troši AP
+	} `yaml:"energy"`
 
-	// Dinamičke postavke iz ENV
+	// AI Postavke
 	AI struct {
 		Provider string 
 		Model    string 
 		RPM      int    
 		Keys     struct {
-			Gemini     string
-			OpenRouter string
-			// NOVO: Ključevi za pretraživanje
+			Gemini          string
+			OpenRouter      string
 			GoogleSearchKey string 
 			GoogleSearchCX  string 
 		}
@@ -39,6 +40,7 @@ type Config struct {
 func LoadConfig() (*Config, error) {
 	configPath := filepath.Join("00_SUSTAV", "CONFIG.yaml")
 
+	// Ako config ne postoji, vratit ćemo grešku (Genesis ga mora kreirati)
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
 		return nil, fmt.Errorf("konfiguracija nije pronađena: %s", configPath)
 	}
@@ -53,16 +55,18 @@ func LoadConfig() (*Config, error) {
 		return nil, fmt.Errorf("greška pri parsiranju YAML-a: %w", err)
 	}
 
-	// Učitavanje ENV varijabli
+	// --- DEFAULT VRIJEDNOSTI (V3) ---
+	if cfg.Energy.DailyBudget <= 0 {
+		cfg.Energy.DailyBudget = 1000 // Default: 1000 Akcijskih Bodova
+	}
+
+	// Učitavanje ENV varijabli (Sigurnost)
 	cfg.AI.Keys.Gemini = os.Getenv("GEMINI_API_KEY")
 	cfg.AI.Keys.OpenRouter = os.Getenv("OPENROUTER_API_KEY")
 	
-	// NOVO: Učitavanje Search ključeva
-	// Ako nisu postavljeni, koristimo GEMINI_API_KEY kao fallback za SearchKey, 
-	// ali CX (Engine ID) mora biti postavljen.
 	cfg.AI.Keys.GoogleSearchKey = os.Getenv("VALTER_SEARCH_KEY")
 	if cfg.AI.Keys.GoogleSearchKey == "" {
-		cfg.AI.Keys.GoogleSearchKey = cfg.AI.Keys.Gemini
+		cfg.AI.Keys.GoogleSearchKey = cfg.AI.Keys.Gemini // Fallback
 	}
 	cfg.AI.Keys.GoogleSearchCX = os.Getenv("VALTER_SEARCH_CX")
 
@@ -82,10 +86,10 @@ func LoadConfig() (*Config, error) {
 		if err == nil && val > 0 {
 			cfg.AI.RPM = val
 		} else {
-			cfg.AI.RPM = 2
+			cfg.AI.RPM = 5 // Malo smo ubrzali za V3 jer imamo Energy Limit
 		}
 	} else {
-		cfg.AI.RPM = 2
+		cfg.AI.RPM = 5
 	}
 
 	return &cfg, nil

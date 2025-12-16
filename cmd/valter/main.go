@@ -9,16 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Eris-Margeta/sustav-valter/internal/agents"
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
 	"github.com/Eris-Margeta/sustav-valter/internal/diagnostics"
+	"github.com/Eris-Margeta/sustav-valter/internal/engine"
 	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
 	"github.com/Eris-Margeta/sustav-valter/internal/kernel"
-	"github.com/Eris-Margeta/sustav-valter/internal/monitor" // Import monitora
+	"github.com/Eris-Margeta/sustav-valter/internal/monitor"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
 	"github.com/Eris-Margeta/sustav-valter/internal/tools"
 	"github.com/Eris-Margeta/sustav-valter/internal/tui"
 	"github.com/Eris-Margeta/sustav-valter/internal/web"
+	"github.com/Eris-Margeta/sustav-valter/internal/world"
 )
 
 func main() {
@@ -54,12 +55,10 @@ func main() {
 	case "zaposli":
 		if len(os.Args) < 3 {
 			style.Typewriter(style.ValterYellow, ">> KORIŠTENJE: valter zaposli \"ID_ULOGE\"")
-			fmt.Println("   Primjeri iz kataloga: KNJIGOVODA, MARKETING_DIREKTOR, PRODAJA, DEV_BACKEND")
-			fmt.Println("   Primjer: valter zaposli KNJIGOVODA")
+			fmt.Println("   Primjeri: KNJIGOVODA, MARKETING_DIREKTOR, PRODAJA, DEV_BACKEND")
 			os.Exit(1)
 		}
 		roleID := os.Args[2]
-		
 		if err := genesis.HireAgent(roleID); err != nil {
 			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA PRI ZAPOŠLJAVANJU: %v", err))
 			os.Exit(1)
@@ -69,8 +68,8 @@ func main() {
 		diagnostics.RunSelfCheck()
 
 	default:
-		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA. PREKID PROTOKOLA.")
-		fmt.Println("Dostupne komande: pokreni [ime], aktiviraj, status, sastanak, dokumentacija, zaposli, test")
+		style.Typewriter(style.ValterRed, ">> NEPOZNATA KOMANDA.")
+		printWelcome()
 		os.Exit(1)
 	}
 }
@@ -83,24 +82,25 @@ func runGenesis(name string) {
 }
 
 func runDaemon() {
-	// 1. Inicijalizacija Loggera (Bitno za perzistenciju)
+	// 1. Inicijalizacija Loggera
 	if err := monitor.InitLogger(); err != nil {
-		// Samo upozorenje, ne prekidamo rad (možda nema write permissions)
-		style.Typewriter(style.ValterRed, fmt.Sprintf(">> LOG ERROR: %v", err))
+		fmt.Printf(">> LOG ERROR: %v\n", err)
 	}
 
-	// 2. Start Dispečera (Mozak)
-	go kernel.StartDispatcher()
+	// 2. Start ENGINE-a (Game Loop) u pozadini
+	// Ovo je srce sustava koje vrti simulaciju
+	go engine.StartGameLoop()
 
-	// 3. Start TUI (Tijelo)
+	// 3. Start TUI (Vizualizacija)
+	// Ovo blokira main thread dok korisnik ne izađe
 	if err := tui.Start(); err != nil {
-		style.Typewriter(style.ValterRed, fmt.Sprintf(">> FATAL ERROR U TUI SUSTAVU: %v", err))
+		style.Typewriter(style.ValterRed, fmt.Sprintf(">> TUI ERROR: %v", err))
 		os.Exit(1)
 	}
 }
 
 func runStatus() {
-	style.Header("STATUS SUSTAVA")
+	style.Header("STATUS SUSTAVA (V3)")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -108,12 +108,17 @@ func runStatus() {
 		os.Exit(1)
 	}
 
-	style.Typewriter(style.ValterGreen, ">> Konfiguracija ispravna.")
+	// Čitanje stanja iz Engine-a (ako postoji cache file)
+	world.InitWorld(cfg)
+	state := world.GetState()
+
+	style.Typewriter(style.ValterGreen, ">> Sustav nominalan.")
 	fmt.Printf("   Organizacija:   %s\n", cfg.Identity.CompanyName)
-	fmt.Printf("   Sustav:         %s\n", cfg.Identity.SystemName)
+	fmt.Printf("   Energija:       %d / %d AP\n", state.Energy.CurrentAP, state.Energy.MaxAP)
+	fmt.Printf("   Aktivni Agenti: %d\n", len(state.Agents))
 	
 	fmt.Println()
-	style.Typewriter(style.ValterFaint, "Za detaljni pregled u realnom vremenu pokrenite: 'valter aktiviraj'")
+	style.Typewriter(style.ValterFaint, "Za Live prikaz pokrenite: 'valter aktiviraj'")
 }
 
 func runMeeting() {
@@ -129,119 +134,90 @@ func runMeeting() {
 	style.Header("UREDI UPRAVE - SASTANAK S DIREKTOROM")
 	
 	if firstMeeting {
-		style.Typewriter(style.ValterYellow, ">> BRANIMIR: Dobar dan. Vidim da nismo službeno upoznati.")
-		style.Typewriter(style.ValterYellow, ">> BRANIMIR: Sustav zahtijeva registraciju Generalnog Direktora.")
-		style.Typewriter(style.ValterCyan, ">> Unesite Vaše puno Ime i Prezime za kreiranje dosjea:")
-		
-		scanner := bufio.NewScanner(os.Stdin)
-		style.ValterGreen.Print("UNOS > ")
-		if scanner.Scan() {
-			directorName := strings.TrimSpace(scanner.Text())
-			if directorName == "" {
-				fmt.Println("Prekid.")
-				return
-			}
-			
-			dirSlug := strings.ReplaceAll(strings.ToUpper(directorName), " ", "_")
-			dirPath := filepath.Join("05_LJUDI", dirSlug)
-			
-			if err := os.MkdirAll(filepath.Join(dirPath, "KOMUNIKACIJA"), 0755); err != nil {
-				style.Typewriter(style.ValterRed, fmt.Sprintf("Greška pri kreiranju ureda: %v", err))
-				return
-			}
-			
-			dosjeContent := fmt.Sprintf(`identitet:
-  ime: "%s"
-  titula: "Generalni Direktor"
-  ovlasti: ["SUPERUSER", "FINANCIJE", "ZAPOSLJAVANJE"]
-povijest:
-  - datum: "%s"
-    dogadaj: "Preuzimanje dužnosti"
-`, directorName, time.Now().Format("02.01.2006"))
-			
-			os.WriteFile(filepath.Join(dirPath, "DOSJE.yaml"), []byte(dosjeContent), 0644)
-			
-			initialMsg := fmt.Sprintf(`---
-DATUM: %s
-POŠILJATELJ: Drug Branimir (Uprava)
-PRIMATELJ: %s (Direktor)
-PREDMET: Dobrodošlica i preuzimanje dužnosti
-
-Druže Direktore, čast mi je.
-Vaš ured je postavljen. Dosje je kreiran.
-Sustav V.A.L.T.E.R. je spreman za Vaše strateške naredbe.
-
-Molim Vas, dajte nam prve smjernice: Koja je trenutna glavna misija naše tvrtke?
-
-ODGOVOR (%s): 
-`, time.Now().Format("02.01.2006 15:04"), directorName, directorName)
-
-			os.WriteFile(filepath.Join(dirPath, "KOMUNIKACIJA", "KANAL_UPRAVA.md"), []byte(initialMsg), 0644)
-
-			style.Typewriter(style.ValterGreen, fmt.Sprintf("\n>> Registracija uspješna. Ured: %s", dirPath))
-			style.Typewriter(style.ValterGreen, ">> Branimir je ostavio prvu poruku u KANAL_UPRAVA.md.")
-			style.Typewriter(style.ValterFaint, ">> (Sada nastavljamo sastanak...)")
-		}
+		registerDirector()
 	} else {
 		style.Typewriter(style.ValterYellow, ">> Prisutan: Drug Branimir (Rukovoditelj)")
 	}
 
-	style.Typewriter(style.ValterFaint, ">> (Ovo je sinkroni kanal. Upiši 'exit' za kraj)")
+	style.Typewriter(style.ValterFaint, ">> (Chat mod aktiviran. Upiši 'exit' za kraj)")
 	fmt.Println()
 
 	scanner := bufio.NewScanner(os.Stdin)
 
 	for {
 		style.ValterCyan.Print("DIREKTOR > ")
-		if !scanner.Scan() {
-			break
-		}
+		if !scanner.Scan() { break }
 		userInput := scanner.Text()
 
-		if strings.ToLower(userInput) == "exit" {
-			style.Typewriter(style.ValterGreen, ">> Sastanak zaključen.")
-			break
-		}
+		if strings.ToLower(userInput) == "exit" { break }
 
-		style.SystemLog("DCTX", "Ažuriranje konteksta...")
-		contextData, _, _, err := tools.RunDctxAndGetContext(".")
-		if err != nil {
-			style.Typewriter(style.ValterRed, fmt.Sprintf(">> GREŠKA: %v", err))
-			continue
-		}
-
-		systemPrompt := agents.GetDirectorSystemPrompt(brain.Config.Identity.CompanyName) + 
-			"\nKONTEKST: Nalaziš se na sastanku uživo s Direktorom. Budi kratak, precizan i strateški orijentiran."
-
+		// Manual context check
+		contextData, _, _, _ := tools.RunDctxAndGetContext(".")
+		
+		// Koristimo legacy prompt za chat uživo (jer brain.Think to očekuje)
+		systemPrompt := "TI SI BRANIMIR. TVOJA ZADAĆA JE IZVRŠAVATI NAREDBE DIREKTORA. BUDI KRATAK I PRECIZAN."
+		
 		answer, err := brain.Think(systemPrompt, userInput, contextData)
 		if err != nil {
-			style.Typewriter(style.ValterRed, fmt.Sprintf(">> SISTEMSKA GREŠKA: %v", err))
+			fmt.Printf("Greška: %v\n", err)
 			continue
 		}
 
 		fmt.Println()
 		style.ValterYellow.Println("BRANIMIR:")
-		if len(answer) > 500 {
-			fmt.Println(answer)
-		} else {
-			style.Typewriter(style.ValterGreen, answer)
-		}
+		fmt.Println(answer)
 		fmt.Println()
 	}
 }
 
+func registerDirector() {
+	style.Typewriter(style.ValterYellow, ">> BRANIMIR: Sustav zahtijeva registraciju Generalnog Direktora.")
+	style.Typewriter(style.ValterCyan, ">> Unesite Vaše puno Ime i Prezime:")
+	
+	scanner := bufio.NewScanner(os.Stdin)
+	style.ValterGreen.Print("UNOS > ")
+	if scanner.Scan() {
+		directorName := strings.TrimSpace(scanner.Text())
+		if directorName == "" { return }
+		
+		dirSlug := strings.ReplaceAll(strings.ToUpper(directorName), " ", "_")
+		dirPath := filepath.Join("05_LJUDI", dirSlug)
+		
+		os.MkdirAll(filepath.Join(dirPath, "KOMUNIKACIJA"), 0755)
+		
+		dosjeContent := fmt.Sprintf(`identitet:
+  ime: "%s"
+  titula: "Generalni Direktor"
+  ovlasti: ["SUPERUSER"]
+`, directorName)
+		
+		os.WriteFile(filepath.Join(dirPath, "DOSJE.yaml"), []byte(dosjeContent), 0644)
+		
+		// Inicijalna poruka
+		initialMsg := fmt.Sprintf(`---
+DATUM: %s
+POŠILJATELJ: Drug Branimir
+PRIMATELJ: %s
+PREDMET: Dobrodošlica
+
+Sustav je spreman. Čekam instrukcije.
+
+ODGOVOR (%s): 
+`, time.Now().Format("02.01.2006 15:04"), directorName, directorName)
+
+		os.WriteFile(filepath.Join(dirPath, "KOMUNIKACIJA", "KANAL_UPRAVA.md"), []byte(initialMsg), 0644)
+		
+		style.Typewriter(style.ValterGreen, ">> Registracija uspješna.")
+	}
+}
+
 func printWelcome() {
-	style.Header("SUSTAV V.A.L.T.E.R.")
-	style.Typewriter(style.ValterCyan, "Višenamjenski Automatizirani Logističko-Tehnološki Elektronički Rukovoditelj")
+	style.Header("SUSTAV V.A.L.T.E.R. v3.0")
+	style.Typewriter(style.ValterCyan, "Living Engine Architecture")
 	fmt.Println()
-	style.Typewriter(style.ValterFaint, "Verzija: 2.1.0-DAEMON")
-	fmt.Println()
-	style.Typewriter(style.ValterGreen, "Komande:")
-	fmt.Println("  valter pokreni [ime]      -> Inicijalizacija tvrtke")
-	fmt.Println("  valter aktiviraj          -> Pokretanje autonomnog rada (Daemon)")
-	fmt.Println("  valter sastanak           -> Razgovor s Upravom")
-	fmt.Println("  valter status             -> Brzi pregled stanja")
-	fmt.Println("  valter dokumentacija      -> Web Arhiv Znanja")
-	fmt.Println("  valter zaposli [uloga]    -> Kreiranje novog agenta (npr. KNJIGOVODA)")
-	fmt.Println("  valter test               -> Dijagnostika sustava")
+	fmt.Println("  valter pokreni [ime]      -> Inicijalizacija")
+	fmt.Println("  valter aktiviraj          -> POKRETANJE SIMULACIJE (DAEMON)")
+	fmt.Println("  valter sastanak           -> Chat s Upravom")
+	fmt.Println("  valter zaposli [uloga]    -> Novi agent")
+	fmt.Println("  valter status             -> Pregled energije")
 }

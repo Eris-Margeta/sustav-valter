@@ -1,42 +1,38 @@
-# SUSTAV V.A.L.T.E.R.
+Here is the complete, updated `README.md`:
+
+```markdown
+# SUSTAV V.A.L.T.E.R. v3.0
 
 **(Višenamjenski Automatizirani Logističko-Tehnološki Elektronički Rukovoditelj)**
 
 > **POGON:** TEJL - Tvornica Elektroničkih Jedinica i Logike
 > **SEKTOR:** Kibernetika i Automatizacija
-> **VERZIJA JEZGRE:** 2.1.0 (DAEMON + INTELLIGENCE)
-> **STATUS:** U POGONU
+> **ARHITEKTURA:** Living Engine (Autonomna Simulacija)
+> **VERZIJA:** 3.0.0
+> **STATUS:** ŽIV
 
 ---
 
-## 📖 O SUSTAVU
+## 🧬 ŠTO JE V.A.L.T.E.R. v3.0?
 
-**VALTER** nije "chatbot". To je **Digitalni Organizam** koji živi u vašem datotečnom sustavu.
+VALTER više nije "chatbot" niti "alat" koji čeka vaše naredbe.
+**VALTER je digitalni organizam.**
 
-Za razliku od standardnih AI alata, VALTER radi u pozadini (Daemon). On ima:
-1.  **Bioritam:** Radi 0-24, prati vrijeme i rokove.
-2.  **Hijerarhiju:** Direktor komunicira s Upravom (Drug Branimir), a Uprava samostalno zapošljava i delegira zadatke radnicima (Knjigovođa, Marketing...).
-3.  **Tijelo:** Vizualnu kontrolnu ploču (TUI) koja prikazuje stanje sustava u realnom vremenu.
-4.  **Autonomiju:** Agenti sami istražuju zakone (Google Search) i pišu vlastite alate (Python skripte).
+U verziji 3.0, sustav je prešao s *reaktivne* (čekam poruku) na *proaktivnu* (tražim posao) arhitekturu.
 
----
-
-## 🗂 SLUŽBENI ARHIV ZNANJA
-
-Za dubinsko razumijevanje filozofije i arhitekture, konzultirajte dokumentaciju u mapi `web-dokumentacija/` ili pokrenite `valter dokumentacija`.
-
-*   **[VIZIJA I MISIJA](./web-dokumentacija/01_VIZIJA_I_MISIJA.md)** - Doktrina autonomije i "Self-Tooling".
-*   **[ARHITEKTURA SUSTAVA](./web-dokumentacija/02_ARHITEKTURA_SUSTAVA.md)** - Hijerarhija, katalog radnih mjesta i kognitivna petlja.
-*   **[TEHNIČKI PRIRUČNIK](./web-dokumentacija/03_TEHNICKI_PRIRUCNIK.md)** - Upute za developere, sigurnosni protokoli (VENV) i Search API.
-*   **[UPUTE ZA RUKOVODITELJE](./web-dokumentacija/04_UPUTE_ZA_RUKOVODITELJE.md)** - Kako koristiti H-A-H komunikacijski protokol.
-*   **[KNJIGA STANDARDA](./web-dokumentacija/05_KNJIGA_STANDARDA.md)** - Vizualni identitet i ton komunikacije (TEJL Brand).
-*   **[PLAN I STATUS](./web-dokumentacija/06_PLAN_I_STATUS.md)** - Dnevnik promjena i roadmap.
+### Ključne promjene:
+1.  **Energija (Action Points):** Sustav ima dnevni energetski budžet (default: 1000 AP). Svaka misao, čitanje datoteke ili pretraga interneta troši energiju. Kad energije nestane, sustav spava do sutra.
+2.  **Otkucaj Srca (Game Loop):** Jezgra sustava se vrti u beskonačnoj petlji. Svakih 10 sekundi agenti dobivaju priliku za djelovanje.
+3.  **Maslowljeva Piramida Robota:** Agenti donose odluke na temelju prioriteta:
+    *   🔴 **HITNO:** Odgovori na direktnu poruku direktora.
+    *   🔵 **DUŽNOST:** Obavi zadatke iz mape `TASK_LISTE`.
+    *   🟢 **RAST:** Ako nemaš posla, samostalno istražuj, uči i optimiziraj sustav (dok ima energije).
 
 ---
 
-## 🔑 PREDUVJETI ZA POGON (API KLJUČEVI)
+## 🔑 PREDUVJETI ZA POGON
 
-Da bi sustav funkcionirao (vidio, mislio i pamtio), **MORATE** definirati varijable okoline u vašem `.zshrc` ili `.bashrc`:
+Da bi sustav funkcionirao (vidio, mislio i pamtio), **MORATE** definirati varijable okoline u vašem `.zshrc` ili `.bashrc`. Bez ovoga agenti su lobotomizirani.
 
 ### 1. Mozak (Google Gemini)
 *   Izvor: [Google AI Studio](https://aistudio.google.com/)
@@ -45,7 +41,7 @@ Da bi sustav funkcionirao (vidio, mislio i pamtio), **MORATE** definirati varija
     ```
 
 ### 2. Oči (Google Custom Search)
-Bez ovoga agenti su slijepi i ne mogu istraživati zakone ni tržište.
+Bez ovoga agenti ne mogu samostalno istraživati zakone ni tržište.
 *   Izvor: [Programmable Search Engine](https://programmablesearchengine.google.com/) (Odaberi "Search the entire web").
     ```bash
     export VALTER_SEARCH_CX="vaš_cx_id"
@@ -54,39 +50,26 @@ Bez ovoga agenti su slijepi i ne mogu istraživati zakone ni tržište.
 
 ---
 
-## 🚀 PROTOKOL LANSIRANJA (DEPLOYMENT)
+## 🚀 PROTOKOL LANSIRANJA
 
-Slijedite ove korake točno ovim redoslijedom za pokretanje sustava.
+Slijedite ove korake točno ovim redoslijedom.
 
-### KORAK 1: Higijena
-Briše stare konfiguracije i dokumente koji su sada ugrađeni u sustav.
+### KORAK 1: Instalacija
+Kompajlira binarni zapis i sprema ga u sistemsku putanju.
 ```bash
-chmod +x scripts/cleanup_old_docs.sh
-./scripts/cleanup_old_docs.sh
-```
-
-### KORAK 2: Izgradnja (Build)
-Preuzima biblioteke i kompajlira binarni zapis.
-```bash
-go mod tidy
 chmod +x install.sh
 ./install.sh
 ```
 
-### KORAK 3: Inicijalizacija (Samo prvi put)
-Kreira strukturu tvrtke (TFS).
+### KORAK 2: Inicijalizacija (Samo prvi put)
+Kreira strukturu tvrtke (TFS), mape i konfiguraciju.
 ```bash
 valter pokreni "TEJL d.o.o."
 ```
 
-### KORAK 4: Dijagnostika (Obavezno)
-Provjerava jesu li ključevi ispravni i dostupni.
-```bash
-valter test
-```
-
-### KORAK 5: Glavni Pogon (Daemon)
-Pokreće TUI sučelje i kognitivnu petlju. **Ovaj terminal držite otvorenim.**
+### KORAK 3: Glavni Pogon (SIMULACIJA)
+Ovo pokreće "Život". **Ovaj terminal držite otvorenim.**
+Ovdje ćete vidjeti status agenata i potrošnju energije u realnom vremenu.
 ```bash
 valter aktiviraj
 ```
@@ -95,26 +78,41 @@ valter aktiviraj
 
 ## 🕹️ UPRAVLJAČKA KONZOLA
 
-Kada je Daemon (`aktiviraj`) pokrenut, koristite **novi terminal** za izdavanje naredbi:
+Dok simulacija (`aktiviraj`) radi u jednom prozoru, koristite **novi terminal** za interakciju:
 
 | Komanda | Opis |
 | :--- | :--- |
-| `valter sastanak` | **Glavni alat.** Chat s Upravom. Ovdje izdajete naredbe ("Trebam analizu..."). |
-| `valter zaposli "ULOGA"` | **HR Modul.** Ručno zapošljavanje. *Preporuka: Pustite da Branimir to radi.* |
-| `valter status` | Brzi tekstualni ispis stanja sustava. |
+| `valter status` | Prikazuje preostalu energiju (AP) i broj aktivnih agenata. |
+| `valter sastanak` | **Direktna intervencija.** Chat s Upravom (Drug Branimir). Koristite ovo za izdavanje novih strateških naredbi. |
+| `valter zaposli "ULOGA"` | Ručno zapošljavanje novog agenta (npr. `valter zaposli KNJIGOVODA`). |
 | `valter dokumentacija` | Pokreće lokalni web server s uputama i arhitekturom. |
-| `valter test` | Provjera konekcije s Google servisima. |
+| `valter test` | Dijagnostika sustava (provjera ključeva). |
 
 ---
 
-## 🧠 NOVE SPOSOBNOSTI (v2.1.0)
+## 🧠 KAKO RADITI S VALTEROM? (H-A-H PROTOKOL)
 
-1.  **Organski Rast:** Sustav sam predlaže zapošljavanje novih agenata (npr. "Trebamo Knjigovođu").
-2.  **Web Istraživanje:** Agenti koriste Google Search za provjeru točnosti informacija.
-3.  **Self-Tooling:** Agenti samostalno pišu Python/Bash skripte za rješavanje problema (unutar sigurnog VENV okruženja).
-4.  **Perzistencija:** "Mozak" pamti tijek misli čak i ako se sustav ugasi (Checkpointing).
-5.  **Multi-Agent Dispatcher:** Kernel paralelno obrađuje poruke više agenata.
+Više ne morate mikromanagirati agente.
+
+1.  **Dajte cilj:** Putem `valter sastanak` recite Branimiru: *"Želim da napravimo web stranicu."*
+2.  **Gledajte:** Branimir će (ako ima energije) kreirati zadatak u `TASK_LISTE`.
+3.  **Proaktivnost:** Agent `DEV_FRONTEND` (ili tko je već zadužen) će uočiti zadatak u idućem ciklusu, početi ga rješavati, trošiti energiju i pisati kod.
+4.  **Izvještaj:** Kad je gotovo, agent će vas obavijestiti.
+
+Ako agenti potroše svu energiju (1000/1000 AP), stat će s radom. To je normalno. Odmorite se i vi.
+
+---
+
+## 📂 STRUKTURA SVIJETA
+
+*   `00_SUSTAV/` - Sistemske datoteke.
+    *   `CACHE/world_state.json` - Stanje simulacije i energije.
+    *   `LOGOVI/` - Dnevnik rada.
+    *   `AGENTI/` - Umovi i memorija svakog radnika.
+*   `01_UPRAVA/` do `04_TEHNIKA/` - Radni prostori sektora.
+*   `05_LJUDI/` - Vaš ured. Ovdje sustav ostavlja poruke za vas.
 
 ---
 
 *© 2025 TEJL d.o.o. - Sva prava pridržana po Zakonu o samoupravnim digitalnim dobrima.*
+```

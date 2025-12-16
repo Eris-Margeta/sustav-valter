@@ -75,13 +75,11 @@ func InitializeBrain() (*Brain, error) {
 }
 
 // Think implementira ReAct petlju (Reasoning + Acting)
-// AŽURIRANO (v3.2): Dodan parametar agentID za potrebe zaključavanja datoteka
 func (b *Brain) Think(agentID string, systemPrompt string, userPrompt string, contextData string) (string, error) {
 	state, err := b.loadState()
 	var currentPrompt string
 	var startIteration int
 
-	// Provjera: Nastavljamo li isti proces istog agenta?
 	if err == nil && state.ActiveRequest == userPrompt && state.AgentID == agentID && time.Since(state.LastUpdate) < 30*time.Minute {
 		style.SystemLog("MEMORY", fmt.Sprintf("Nastavljam prethodni proces agenta %s (Korak %d)", agentID, state.Iteration))
 		currentPrompt = state.History
@@ -109,14 +107,12 @@ UPIT KORISNIKA: %s
 			return "Prekid: Dosegnut maksimalan broj kognitivnih ciklusa.", nil
 		}
 
-		// 1. NAPLATA RAZMIŠLJANJA
 		if !world.SpendEnergy("THINK") {
 			return "Prekid: Nestalo energije usred misli.", nil
 		}
 
 		b.Limiter.Wait()
 		style.SystemLog("THINK", fmt.Sprintf("[%s] Ciklus obrade %d/%d...", agentID, iteration, maxIterations))
-
 		b.saveState(agentID, userPrompt, currentPrompt, iteration)
 
 		response, err := b.Provider.GenerateContent(currentPrompt, nil)
@@ -133,23 +129,15 @@ UPIT KORISNIKA: %s
 				fc := part.FunctionCall
 				style.SystemLog("ACTION", fmt.Sprintf("[%s] Nalog: %s", agentID, fc.Name))
 
-				// 2. NAPLATA ALATA
 				actionType := "ACTION"
-				if fc.Name == "google_search" {
-					actionType = "SEARCH"
-				}
-				if fc.Name == "write_file" {
-					actionType = "WRITE"
-				}
-				if fc.Name == "hire_agent" {
-					actionType = "HIRE"
-				}
+				if fc.Name == "google_search" { actionType = "SEARCH" }
+				if fc.Name == "write_file" { actionType = "WRITE" }
+				if fc.Name == "hire_agent" { actionType = "HIRE" }
 
 				if !world.SpendEnergy(actionType) {
 					return fmt.Sprintf("Prekid: Nema dovoljno energije za alat %s.", fc.Name), nil
 				}
 
-				// Izvršavanje alata (sada šaljemo agentID za locking)
 				result, err := b.executeTool(fc, agentID)
 
 				outputEntry := fmt.Sprintf("\n[SUSTAV: Rezultat alata '%s']\n%s\n", fc.Name, result)
@@ -157,7 +145,6 @@ UPIT KORISNIKA: %s
 					style.SystemLog("ERROR", fmt.Sprintf("%v", err))
 					outputEntry = fmt.Sprintf("\n[SUSTAV: GREŠKA alata '%s']\n%v\n", fc.Name, err)
 				}
-
 				toolOutputs.WriteString(outputEntry)
 			}
 		}
@@ -169,7 +156,6 @@ UPIT KORISNIKA: %s
 
 		currentPrompt += toolOutputs.String()
 		currentPrompt += "\n[INSTRUKCIJA]: Analiziraj rezultat alata. Ako imaš dovoljno informacija, napiši konačan odgovor. Ako ne, pozovi sljedeći alat."
-
 		b.saveState(agentID, userPrompt, currentPrompt, iteration)
 	}
 }
@@ -177,11 +163,7 @@ UPIT KORISNIKA: %s
 // Helperi za State Management
 func (b *Brain) saveState(agentID, request, history string, iter int) {
 	state := BrainState{
-		ActiveRequest: request,
-		History:       history,
-		Iteration:     iter,
-		AgentID:       agentID,
-		LastUpdate:    time.Now(),
+		ActiveRequest: request, History: history, Iteration: iter, AgentID: agentID, LastUpdate: time.Now(),
 	}
 	data, _ := json.MarshalIndent(state, "", "  ")
 	_ = os.WriteFile(BrainStateFile, data, 0644)
@@ -189,13 +171,9 @@ func (b *Brain) saveState(agentID, request, history string, iter int) {
 
 func (b *Brain) loadState() (*BrainState, error) {
 	data, err := os.ReadFile(BrainStateFile)
-	if err != nil {
-		return nil, err
-	}
+	if err != nil { return nil, err }
 	var state BrainState
-	if err := json.Unmarshal(data, &state); err != nil {
-		return nil, err
-	}
+	if err := json.Unmarshal(data, &state); err != nil { return nil, err }
 	return &state, nil
 }
 
@@ -206,92 +184,61 @@ func (b *Brain) clearState() {
 func (b *Brain) executeTool(fc *providers.FunctionCall, agentID string) (string, error) {
 	switch fc.Name {
 	case "write_file":
-		path, ok1 := fc.Args["path"].(string)
-		content, ok2 := fc.Args["content"].(string)
-		if !ok1 || !ok2 {
-			return "", fmt.Errorf("neispravni argumenti za write_file")
-		}
-		// Prije pisanja, provjeri lock!
+		path, _ := fc.Args["path"].(string)
+		content, _ := fc.Args["content"].(string)
 		isLocked, msg := world.TryLockFile(path, agentID)
-		if !isLocked {
-			return fmt.Sprintf("ZABRANJENO: Datoteka je zaključana (%s). Pričekaj da se oslobodi.", msg), nil
-		}
+		if !isLocked { return fmt.Sprintf("ZABRANJENO: Datoteka je zaključana (%s).", msg), nil }
 		return tools.WriteFile(path, content)
 
 	case "read_file":
-		path, ok := fc.Args["path"].(string)
-		if !ok {
-			return "", fmt.Errorf("neispravni argumenti za read_file")
-		}
+		path, _ := fc.Args["path"].(string)
 		return tools.ReadFile(path)
 
 	case "move_file":
-		src, ok1 := fc.Args["source_path"].(string)
-		dst, ok2 := fc.Args["dest_path"].(string)
-		if !ok1 || !ok2 {
-			return "", fmt.Errorf("neispravni argumenti za move_file")
-		}
+		src, _ := fc.Args["source_path"].(string)
+		dst, _ := fc.Args["dest_path"].(string)
 		return tools.MoveFile(src, dst)
 
-	// NOVI ALATI ZA LOCKING (V3.2)
 	case "lock_file":
-		path, ok := fc.Args["path"].(string)
-		if !ok {
-			return "", fmt.Errorf("path obavezan")
-		}
+		path, _ := fc.Args["path"].(string)
 		success, msg := world.TryLockFile(path, agentID)
-		if success {
-			return fmt.Sprintf("USPJEH: Datoteka '%s' je sada zaključana na tebe. Imaš 2 minute.", path), nil
-		}
-		return fmt.Sprintf("GREŠKA: Ne mogu zaključati. %s", msg), nil
+		if success { return fmt.Sprintf("USPJEH: Datoteka '%s' je zaključana.", path), nil }
+		return fmt.Sprintf("GREŠKA: %s", msg), nil
 
 	case "unlock_file":
-		path, ok := fc.Args["path"].(string)
-		if !ok {
-			return "", fmt.Errorf("path obavezan")
-		}
+		path, _ := fc.Args["path"].(string)
 		success, msg := world.UnlockFile(path, agentID)
-		if success {
-			return fmt.Sprintf("USPJEH: Datoteka '%s' je otključana.", path), nil
-		}
+		if success { return fmt.Sprintf("USPJEH: Datoteka '%s' je otključana.", path), nil }
 		return fmt.Sprintf("GREŠKA: %s", msg), nil
 
 	case "run_shell_command":
-		cmd, ok := fc.Args["command"].(string)
-		if !ok {
-			return "", fmt.Errorf("neispravni argumenti za run_shell_command")
-		}
+		cmd, _ := fc.Args["command"].(string)
 		return tools.RunShellCommand(cmd)
 
-	case "sazovi_kolegij":
-		tema, ok := fc.Args["tema"].(string)
-		if !ok {
-			return "", fmt.Errorf("neispravni argumenti za sazovi_kolegij")
-		}
-		return b.RunMeeting(tema)
-
 	case "hire_agent":
-		roleID, ok := fc.Args["role_id"].(string)
-		if !ok {
-			return "", fmt.Errorf("neispravni argumenti za hire_agent")
-		}
-
+		roleID, _ := fc.Args["role_id"].(string)
 		if err := genesis.HireAgent(roleID); err != nil {
-			return fmt.Sprintf("GREŠKA PRI ZAPOŠLJAVANJU: %v", err), nil
+			return fmt.Sprintf("GREŠKA: %v", err), nil
 		}
-		return fmt.Sprintf("USPJEH: Agent '%s' je zaposlen. Kreirana je njegova struktura i dosje.", roleID), nil
+		return fmt.Sprintf("USPJEH: Agent '%s' je zaposlen.", roleID), nil
+	
+	// --- NOVI ALATI v4.5 ---
+	case "delegate_task":
+		assignee, _ := fc.Args["assignee_id"].(string)
+		title, _ := fc.Args["task_title"].(string)
+		desc, _ := fc.Args["task_description"].(string)
+		sector, _ := fc.Args["sector_path"].(string)
+		return tools.DelegateTask(assignee, title, desc, sector)
+
+	case "update_psychology":
+		field, _ := fc.Args["field_path"].(string)
+		value, _ := fc.Args["new_value"].(string)
+		return tools.UpdatePsychology(agentID, field, value)
 
 	case "google_search":
-		query, ok := fc.Args["query"].(string)
-		if !ok {
-			return "", fmt.Errorf("neispravni argumenti za google_search")
-		}
-
-		return tools.PerformGoogleSearch(
-			query,
-			b.Config.AI.Keys.GoogleSearchKey,
-			b.Config.AI.Keys.GoogleSearchCX,
-		)
+		query, _ := fc.Args["query"].(string)
+		return tools.PerformGoogleSearch(query, b.Config.AI.Keys.GoogleSearchKey, b.Config.AI.Keys.GoogleSearchCX)
+		
 	default:
 		return "", fmt.Errorf("nepoznat alat: %s", fc.Name)
 	}

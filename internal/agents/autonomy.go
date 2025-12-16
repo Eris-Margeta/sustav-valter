@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/comms"
+	"github.com/Eris-Margeta/sustav-valter/internal/genesis" // Importiramo da možemo čitati katalog
 	"github.com/Eris-Margeta/sustav-valter/internal/kernel"
 	"github.com/Eris-Margeta/sustav-valter/internal/monitor"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
@@ -15,7 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// AgentIdentity definira tko je agent
+// AgentIdentity definira tko je agent (v4.5)
 type AgentIdentity struct {
 	Name        string
 	RoleID      string
@@ -23,91 +26,150 @@ type AgentIdentity struct {
 	SectorPath  string
 	ChannelPath string
 	HomePath    string
+	Level       int // Hijerarhijska razina
+}
+
+// UniversalSystemPromptV45 je nova svijest agenata
+const UniversalSystemPromptV45 = `
+TI SI: %s
+ULOGA: %s (%s)
+RAZINA: %d
+ENERGIJA: %d AP
+VRIJEME: %s
+
+%s
+
+## PSIHOLOŠKI PROFIL:
+%s
+
+## ZAPOVJEDNI LANAC:
+%s
+
+## DOKTRINA v4.5 (KOLEKTIV):
+Tvoje ponašanje mora biti u skladu s tvojim karakterom i pozicijom.
+- **HIJERARHIJA:** Poštuj zapovjedni lanac. Naredbe nadređenih su prioritet.
+- **SURADNJA:** Koristi alat 'delegate_task' za dodjelu zadataka kolegama ili podređenima.
+- **SAMOSVIJEST:** Nakon važnih interakcija ili zadataka, koristi alat 'update_psychology' da zabilježiš promjene u svom stanju.
+- **PROTOKOL ZAKLJUČAVANJA:** Prije 'write_file' pozovi 'lock_file'. Nakon posla, pozovi 'unlock_file'.
+`
+
+func getLivingPrompt(identity *AgentIdentity, hasMessage bool, activeTask string) string {
+	state := world.GetState()
+	now := time.Now().Format("15:04:05")
+
+	psihaPath := filepath.Join(identity.HomePath, "PSIHA.yaml")
+	psihaContent, _ := os.ReadFile(psihaPath)
+	psihaText := string(psihaContent)
+
+	var hierarchyInfo string
+	var specialDoctrine string
+
+	// Specijalna logika za Rukovoditelja (COO)
+	if identity.RoleID == "COO" {
+		hierarchyInfo = "Odgovaraš direktno Generalnom Direktoru. Vodiš Menadžment i Operativu."
+
+		var doctrineBuilder strings.Builder
+		doctrineBuilder.WriteString("## DOKTRINA RUKOVOĐENJA (DELEGIRANJE)\n")
+		doctrineBuilder.WriteString("Tvoja primarna zadaća NIJE da izvršavaš operativne zadatke. Tvoja zadaća je da DELEGIRAŠ.\n")
+		doctrineBuilder.WriteString("1. Analiziraj strateške ciljeve Direktora.\n")
+		doctrineBuilder.WriteString("2. Identificiraj potrebne stručnjake iz Kataloga ispod.\n")
+		doctrineBuilder.WriteString("3. Koristi alat 'hire_agent' da zaposliš kompletan tim.\n")
+		doctrineBuilder.WriteString("4. Koristi 'delegate_task' da im dodijeliš specifične zadatke.\n\n")
+		doctrineBuilder.WriteString("## KATALOG DOSTUPNIH ULOGA (RESURSI):\n")
+		doctrineBuilder.WriteString("| ID ULOGE                | NAZIV ULGE                    | RAZINA | SEKTOR                     |\n")
+		doctrineBuilder.WriteString("|-------------------------|-------------------------------|--------|----------------------------|\n")
+
+		// Sortiranje ključeva radi konzistentnosti
+		keys := make([]string, 0, len(genesis.SystemCatalog))
+		for k := range genesis.SystemCatalog {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+
+		for _, key := range keys {
+			bp := genesis.SystemCatalog[key]
+			doctrineBuilder.WriteString(fmt.Sprintf("| %-23s | %-29s | %-6d | %-26s |\n", key, bp.RoleName, bp.Level, bp.Sector))
+		}
+		specialDoctrine = doctrineBuilder.String()
+
+	} else { // Logika za sve ostale
+		switch identity.Level {
+		case 1:
+			hierarchyInfo = "Odgovaraš direktno Generalnom Direktoru. Ti si na vrhu operativnog lanca."
+		case 2:
+			hierarchyInfo = "Tvoj nadređeni je Drug Branimir (COO). On ti daje strateške ciljeve."
+		case 3:
+			hierarchyInfo = "Tvoja nadređena je Maja (PROJECT_MANAGER). Ona ti dodjeljuje zadatke."
+		default:
+			hierarchyInfo = "Tvoja pozicija u hijerarhiji nije definirana. Slijedi upute Rukovoditelja (Branimir)."
+		}
+	}
+
+	base := fmt.Sprintf(UniversalSystemPromptV45,
+		identity.Name,
+		identity.RoleName,
+		identity.RoleID,
+		identity.Level,
+		state.Energy.CurrentAP,
+		now,
+		specialDoctrine,
+		indent(psihaText, "  "),
+		hierarchyInfo,
+	)
+
+	context := "\n## TRENUTNI KONTEKST:\n"
+	if hasMessage {
+		context += "- [PRIORITET] Imaš novu poruku! Analiziraj zahtjev u skladu sa svojim karakterom i hijerarhijom.\n"
+	} else if activeTask != "" {
+		context += fmt.Sprintf("- [AKTIVNO] Radiš na zadatku: %s.\n", activeTask)
+	} else {
+		context += "- [SLOBODNO] Nemaš vanjskih naredbi. Samoinicijativno pronađi posao, pomozi kolegama ili optimiziraj svoje alate.\n"
+	}
+
+	return base + context
 }
 
 func Live(brain *kernel.Brain, agentID string) {
 	identity, err := loadIdentity(agentID)
 	if err != nil {
-		// Tiho logiraj i izađi ako identitet ne valja (sprječava spam errora)
-		// style.SystemLog("ERROR", fmt.Sprintf("Identitet greška %s: %v", agentID, err))
 		return
 	}
 
-	// --- FIX: Ažuriraj status ODMAH da se vidi u TUI ---
-	// Default status
 	world.UpdateAgentStatus(identity.Name, identity.RoleID, "POKRETANJE", "Inicijalizacija...")
-
-	// --- 1. PROVJERA FAZE (ORKESTRACIJA) ---
-	state := world.GetState()
-	allowed := isAgentAllowedInPhase(agentID, state.Phase)
-	
-	if !allowed {
-		world.UpdateAgentStatus(identity.Name, identity.RoleID, "ČEKANJE", fmt.Sprintf("Faza: %s", state.Phase))
-		return
-	}
-	// ---------------------------------------
 
 	inboxState, lastMsg := checkInbox(identity)
 	activeTask := checkTasks(identity)
-	
+
 	status := "MIROVANJE"
 	goal := "Čeka podražaj..."
-	
-	if inboxState == comms.StatusAgentTurn {
-		status = "KOMUNIKACIJA"
-		goal = "Obrađuje poruku"
-	} else if activeTask != "" {
-		status = "RAD"
-		goal = fmt.Sprintf("Radi: %s", filepath.Base(activeTask))
-	}
+
+	if inboxState == comms.StatusAgentTurn { status = "KOMUNIKACIJA"; goal = "Obrađuje poruku" }
+	if activeTask != "" { status = "RAD"; goal = fmt.Sprintf("Radi: %s", filepath.Base(activeTask)) }
 
 	world.UpdateAgentStatus(identity.Name, identity.RoleID, status, goal)
 
-	// LOGIKA BUĐENJA (Anti-Laziness Patch)
 	if inboxState != comms.StatusAgentTurn && activeTask == "" {
-		if agentID != "BRANIMIR" {
-			// Provjeravamo samo ako kanal postoji (fix za crash ako nema kanala)
-			if _, err := os.Stat(identity.ChannelPath); err == nil {
-				info, err := os.Stat(identity.ChannelPath)
-				if err == nil && info.Size() < 200 {
-					if world.SpendEnergy("WRITE") {
-						msg := fmt.Sprintf("Druže Rukovoditelju, agent %s je na položaju (Faza: %s). Mape su prazne. Molim radne zadatke.", identity.RoleName, state.Phase)
-						
-						tools.AppendMessageToChannel(
-							identity.ChannelPath,
-							identity.Name,
-							identity.RoleName,
-							"Rukovoditelj Uprave",
-							"Prijava na dužnost",
-							msg,
-						)
-						monitor.AddActivityLog(fmt.Sprintf("%s: Prijavio se na dužnost.", identity.Name))
-						return
-					}
-				}
-			}
-		}
-		return 
+		if identity.Level >= 3 { return }
+		goal = "Proaktivni nadzor sektora"
+		world.UpdateAgentStatus(identity.Name, identity.RoleID, "NADZOR", goal)
 	}
 
-	if !world.SpendEnergy("THINK") {
-		return
-	}
+	if !world.SpendEnergy("THINK") { return }
 
-	systemPrompt := GetLivingPrompt(identity, inboxState == comms.StatusAgentTurn, activeTask)
-	
+	systemPrompt := getLivingPrompt(identity, inboxState == comms.StatusAgentTurn, activeTask)
+
 	userPrompt := "Nastavi s radom."
 	if inboxState == comms.StatusAgentTurn {
 		userPrompt = fmt.Sprintf("NOVA PORUKA:\n%s\n\nAnaliziraj i odgovori.", lastMsg)
 	} else if activeTask != "" {
 		taskContent, _ := tools.ReadFile(activeTask)
-		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak. OBAVEZNO koristi alate (write_file, lock_file) za stvarni rad.", activeTask, taskContent)
+		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak.", activeTask, taskContent)
 	}
 
 	monitor.AddActivityLog(fmt.Sprintf("%s: %s", identity.Name, goal))
-	
+
 	fsTree, _ := tools.GetDirectoryTree(".")
-	
+
 	response, err := brain.Think(identity.RoleID, systemPrompt, userPrompt, fsTree)
 	if err != nil {
 		style.SystemLog("ERROR", fmt.Sprintf("Brain greška (%s): %v", identity.Name, err))
@@ -115,55 +177,33 @@ func Live(brain *kernel.Brain, agentID string) {
 	}
 
 	if inboxState == comms.StatusAgentTurn && response != "" {
-		tools.AppendMessageToChannel(
-			identity.ChannelPath,
-			identity.Name,
-			identity.RoleName,
-			"Pošiljatelj",
-			"Re: Status",
-			response,
-		)
+		tools.AppendMessageToChannel(identity.ChannelPath, identity.Name, identity.RoleName, "Pošiljatelj", "Re: Status", response)
 		monitor.AddActivityLog(fmt.Sprintf("%s: Odgovorio na poruku.", identity.Name))
 	}
 }
 
-func isAgentAllowedInPhase(agentID, phase string) bool {
-	if agentID == "BRANIMIR" { return true }
-
-	switch phase {
-	case world.PhasePlanning:
-		if agentID == "DEV_ARCHITECT" || agentID == "MARKETING_DIREKTOR" { return true }
-		return false
-	case world.PhaseExecution:
-		if agentID == "DEV_ARCHITECT" { return false } 
-		return true
-	case world.PhaseReview:
-		if agentID == "QA_ENGINEER" || agentID == "DEV_OPS" { return true }
-		return false
-	default:
-		return true
-	}
-}
-
 func loadIdentity(agentID string) (*AgentIdentity, error) {
-	if agentID == "BRANIMIR" {
-		entries, _ := os.ReadDir("05_LJUDI")
-		dirFolder := ""
-		for _, e := range entries { if e.IsDir() { dirFolder = e.Name(); break } }
-		if dirFolder == "" { return nil, fmt.Errorf("direktor nedostaje") }
-		return &AgentIdentity{
-			Name: "Branimir", RoleID: "COO", RoleName: "Rukovoditelj Uprave",
-			SectorPath: "01_UPRAVA", ChannelPath: filepath.Join("05_LJUDI", dirFolder, "KOMUNIKACIJA", "KANAL_UPRAVA.md"), HomePath: "01_UPRAVA",
-		}, nil
-	}
 	dosjePath := filepath.Join("00_SUSTAV", "AGENTI", agentID, "DOSJE.yaml")
 	data, err := os.ReadFile(dosjePath)
 	if err != nil { return nil, err }
-	var temp struct { Identitet struct { Ime string `yaml:"ime"`; Sektor string `yaml:"sektor"` } `yaml:"identitet"` }
-	yaml.Unmarshal(data, &temp)
+
+	var temp struct {
+		Identitet struct {
+			Ime    string `yaml:"ime"`; Sektor string `yaml:"sektor"`; Razina int `yaml:"razina"`
+		} `yaml:"identitet"`
+	}
+	if err := yaml.Unmarshal(data, &temp); err != nil {
+		return nil, fmt.Errorf("greška parsiranja DOSJE.yaml za %s: %w", agentID, err)
+	}
+
 	return &AgentIdentity{
-		Name: temp.Identitet.Ime, RoleID: agentID, RoleName: strings.ReplaceAll(agentID, "_", " "),
-		SectorPath: temp.Identitet.Sektor, ChannelPath: filepath.Join(temp.Identitet.Sektor, fmt.Sprintf("KANAL_%s.md", agentID)), HomePath: filepath.Join("00_SUSTAV", "AGENTI", agentID),
+		Name:        temp.Identitet.Ime,
+		RoleID:      agentID,
+		RoleName:    temp.Identitet.Ime,
+		SectorPath:  temp.Identitet.Sektor,
+		ChannelPath: filepath.Join(temp.Identitet.Sektor, fmt.Sprintf("KANAL_%s.md", agentID)),
+		HomePath:    filepath.Join("00_SUSTAV", "AGENTI", agentID),
+		Level:       temp.Identitet.Razina,
 	}, nil
 }
 
@@ -173,64 +213,27 @@ func checkInbox(id *AgentIdentity) (comms.ChannelStatus, string) {
 }
 
 func checkTasks(id *AgentIdentity) string {
-	parts := strings.Split(id.SectorPath, string(os.PathSeparator))
-	if len(parts) == 0 { return "" }
-	candidates := []string{
-		filepath.Join(id.SectorPath, "TASK_LISTE"),
-		filepath.Join(filepath.Dir(id.SectorPath), "TASK_LISTE"),
-		filepath.Join("04_TEHNIKA", "TASK_LISTE"), 
-		filepath.Join("02_FINANCIJE", "TASK_LISTE"),
-		filepath.Join("01_UPRAVA", "TASK_LISTE"),
+	taskDir := filepath.Join(id.SectorPath, "TASK_LISTE")
+	if _, err := os.Stat(taskDir); os.IsNotExist(err) {
+		taskDir = filepath.Join("01_UPRAVA", "TASK_LISTE")
 	}
 
-	myRoleID := strings.ToUpper(id.RoleID)
-	myKeywords := extractKeywords(myRoleID)
+	entries, err := os.ReadDir(taskDir)
+	if err != nil { return "" }
 
-	for _, taskDir := range candidates {
-		entries, err := os.ReadDir(taskDir)
-		if err != nil { continue }
-		for _, entry := range entries {
-			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
-				path := filepath.Join(taskDir, entry.Name())
+	for _, entry := range entries {
+		filename := entry.Name()
+		if !entry.IsDir() && strings.HasSuffix(filename, ".md") {
+			if strings.Contains(strings.ToUpper(filename), id.RoleID) {
+				path := filepath.Join(taskDir, filename)
 				contentBytes, _ := os.ReadFile(path)
-				content := string(contentBytes)
-				filename := strings.ToUpper(entry.Name())
-
-				if strings.Contains(content, "[GOTOVO]") || strings.Contains(content, "Status: Riješeno") { continue }
-				if myRoleID == "COO" {
-					if strings.Contains(filename, "DEV_") || strings.Contains(filename, "MARKETING_") { continue }
-				}
-				if strings.Contains(strings.ToUpper(content), "ZADATAK ZA " + myRoleID) { return path }
-
-				isForOther := false
-				if strings.Contains(strings.ToUpper(content), "ZADATAK ZA ") {
-					isForOther = true 
-					for _, kw := range myKeywords {
-						if strings.Contains(strings.ToUpper(content), kw) { isForOther = false; break }
-					}
-				}
-				if isForOther { continue }
-
-				matchesKeyword := false
-				for _, kw := range myKeywords {
-					if strings.Contains(filename, kw) { matchesKeyword = true; break }
-				}
-				if matchesKeyword { return path }
+				if !strings.Contains(string(contentBytes), "[GOTOVO]") { return path }
 			}
 		}
 	}
 	return ""
 }
 
-func extractKeywords(roleID string) []string {
-	roleID = strings.ToUpper(roleID)
-	keywords := []string{roleID}
-	parts := strings.Split(roleID, "_")
-	if len(parts) > 1 { keywords = append(keywords, parts...) }
-	if strings.Contains(roleID, "FRONTEND") { keywords = append(keywords, "WEB", "UI", "REACT") }
-	if strings.Contains(roleID, "BACKEND") { keywords = append(keywords, "API", "BAZA", "SERVER") }
-	if strings.Contains(roleID, "KNJIGOVODA") { keywords = append(keywords, "FINANCIJE", "RACUN", "PLACE") }
-	if strings.Contains(roleID, "MARKETING") { keywords = append(keywords, "PRODAJA", "STRATEGIJA", "TRZISTE") }
-	return keywords
+func indent(s, prefix string) string {
+	return prefix + strings.ReplaceAll(s, "\n", "\n"+prefix)
 }
-

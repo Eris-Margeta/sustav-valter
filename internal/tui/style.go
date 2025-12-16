@@ -2,17 +2,17 @@ package tui
 
 import "github.com/charmbracelet/lipgloss"
 
-// --- PALETA BOJA (V4.0 COMMAND CENTER) ---
+// --- PALETA BOJA (V4.5 COMMAND CENTER) ---
 var (
-	ColorCRTGreen   = lipgloss.Color("#33FF33") 
-	ColorCRTAmber   = lipgloss.Color("#FFB000") 
-	ColorCRTBlue    = lipgloss.Color("#00CCFF") 
-	ColorCRTRed     = lipgloss.Color("#FF3333") 
+	ColorCRTGreen   = lipgloss.Color("#33FF33")
+	ColorCRTAmber   = lipgloss.Color("#FFB000")
+	ColorCRTBlue    = lipgloss.Color("#00CCFF")
+	ColorCRTRed     = lipgloss.Color("#FF3333")
 	ColorMagenta    = lipgloss.Color("#FF00FF")
-	ColorDim        = lipgloss.Color("#444444") 
+	ColorDim        = lipgloss.Color("#444444")
 	ColorDarkGray   = lipgloss.Color("#1a1a1a")
-	ColorBackground = lipgloss.Color("#000000") 
-	ColorText       = lipgloss.Color("#DDDDDD") 
+	ColorBackground = lipgloss.Color("#000000")
+	ColorText       = lipgloss.Color("#DDDDDD")
 	ColorHighlight  = lipgloss.Color("#EEEEEE")
 )
 
@@ -44,7 +44,7 @@ var (
 		Padding(0, 1)
 
 	// --- KOMUNIKACIJA (CHAT) ---
-	
+
 	// Lijevi panel (Lista agenata)
 	AgentListStyle = lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -90,6 +90,27 @@ var (
 		Border(lipgloss.NormalBorder(), false, false, true, false).
 		BorderForeground(ColorDim).
 		MarginBottom(1)
+
+	// --- NOVO (V4.5): KADROVSKA SLUŽBA (F5) ---
+
+	ProfileTitleStyle = lipgloss.NewStyle().
+		Foreground(ColorMagenta).
+		Bold(true).
+		Underline(true).
+		MarginBottom(1)
+
+	ProfileLabelStyle = lipgloss.NewStyle().
+		Foreground(ColorText).
+		Bold(true).
+		Width(15) // Fiksna širina za poravnanje
+
+	ProfileValueStyle = lipgloss.NewStyle().
+		Foreground(ColorCRTGreen)
+
+	ProfileStavoviStyle = lipgloss.NewStyle().
+		Foreground(ColorCRTAmber).
+		Italic(true).
+		PaddingLeft(2)
 )
 
 // Helperi za boje

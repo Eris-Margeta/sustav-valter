@@ -38,6 +38,7 @@ func main() {
 		if len(args) > 0 {
 			companyName = args[0]
 		}
+		// Poziv je sada pojednostavljen
 		runGenesis(companyName)
 
 	case "aktiviraj":
@@ -55,7 +56,7 @@ func main() {
 	case "zaposli":
 		if len(os.Args) < 3 {
 			style.Typewriter(style.ValterYellow, ">> KORIŠTENJE: valter zaposli \"ID_ULOGE\"")
-			fmt.Println("   Primjeri: KNJIGOVODA, MARKETING_DIREKTOR, PRODAJA, DEV_BACKEND, DEV_ARCHITECT")
+			fmt.Println("   Primjeri: CTO, COO, PROJECT_MANAGER, DEV_BACKEND, QA_ENGINEER")
 			os.Exit(1)
 		}
 		roleID := os.Args[2]
@@ -74,6 +75,7 @@ func main() {
 	}
 }
 
+// Funkcija sada prima samo jedan argument
 func runGenesis(name string) {
 	if err := genesis.InitializeSystem(name); err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> KRITIČNA GREŠKA: %v", err))
@@ -82,17 +84,10 @@ func runGenesis(name string) {
 }
 
 func runDaemon() {
-	// 1. Inicijalizacija Loggera
 	if err := monitor.InitLogger(); err != nil {
 		fmt.Printf(">> LOG ERROR: %v\n", err)
 	}
-
-	// 2. Start ENGINE-a (Game Loop) u pozadini
-	// Ovo je srce sustava koje vrti simulaciju
 	go engine.StartGameLoop()
-
-	// 3. Start TUI (Vizualizacija)
-	// Ovo blokira main thread dok korisnik ne izađe
 	if err := tui.Start(); err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> TUI ERROR: %v", err))
 		os.Exit(1)
@@ -100,7 +95,7 @@ func runDaemon() {
 }
 
 func runStatus() {
-	style.Header("STATUS SUSTAVA (V3.2)")
+	style.Header("STATUS SUSTAVA (V4.5.3)")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -108,7 +103,6 @@ func runStatus() {
 		os.Exit(1)
 	}
 
-	// Čitanje stanja iz Engine-a (ako postoji cache file)
 	world.InitWorld(cfg)
 	state := world.GetState()
 
@@ -118,7 +112,7 @@ func runStatus() {
 	fmt.Printf("   Energija:       %d / %d AP\n", state.Energy.CurrentAP, state.Energy.MaxAP)
 	fmt.Printf("   Aktivni Agenti: %d\n", len(state.Agents))
 	fmt.Printf("   Zaključane Datoteke: %d\n", len(state.Locks))
-	
+
 	fmt.Println()
 	style.Typewriter(style.ValterFaint, "Za Live prikaz pokrenite: 'valter aktiviraj'")
 }
@@ -133,8 +127,8 @@ func runMeeting() {
 	entries, _ := os.ReadDir("05_LJUDI")
 	firstMeeting := len(entries) == 0
 
-	style.Header("UREDI UPRAVE - SASTANAK S DIREKTOROM")
-	
+	style.Header("UREDI UPRAVE - SASTANAK S RUKOVODITELJEM")
+
 	if firstMeeting {
 		registerDirector()
 	} else {
@@ -148,19 +142,20 @@ func runMeeting() {
 
 	for {
 		style.ValterCyan.Print("DIREKTOR > ")
-		if !scanner.Scan() { break }
+		if !scanner.Scan() {
+			break
+		}
 		userInput := scanner.Text()
 
-		if strings.ToLower(userInput) == "exit" { break }
+		if strings.ToLower(userInput) == "exit" {
+			break
+		}
 
-		// Manual context check
 		contextData, _, _, _ := tools.RunDctxAndGetContext(".")
-		
-		// Koristimo legacy prompt za chat uživo (jer brain.Think to očekuje)
+
 		systemPrompt := "TI SI BRANIMIR. TVOJA ZADAĆA JE IZVRŠAVATI NAREDBE DIREKTORA. BUDI KRATAK I PRECIZAN."
-		
-		// POPRAVAK: Dodan ID "BRANIMIR"
-		answer, err := brain.Think("BRANIMIR", systemPrompt, userInput, contextData)
+
+		answer, err := brain.Think("COO", systemPrompt, userInput, contextData)
 		if err != nil {
 			fmt.Printf("Greška: %v\n", err)
 			continue
@@ -176,27 +171,28 @@ func runMeeting() {
 func registerDirector() {
 	style.Typewriter(style.ValterYellow, ">> BRANIMIR: Sustav zahtijeva registraciju Generalnog Direktora.")
 	style.Typewriter(style.ValterCyan, ">> Unesite Vaše puno Ime i Prezime:")
-	
+
 	scanner := bufio.NewScanner(os.Stdin)
 	style.ValterGreen.Print("UNOS > ")
 	if scanner.Scan() {
 		directorName := strings.TrimSpace(scanner.Text())
-		if directorName == "" { return }
-		
+		if directorName == "" {
+			return
+		}
+
 		dirSlug := strings.ReplaceAll(strings.ToUpper(directorName), " ", "_")
 		dirPath := filepath.Join("05_LJUDI", dirSlug)
-		
+
 		os.MkdirAll(filepath.Join(dirPath, "KOMUNIKACIJA"), 0755)
-		
+
 		dosjeContent := fmt.Sprintf(`identitet:
   ime: "%s"
   titula: "Generalni Direktor"
   ovlasti: ["SUPERUSER"]
 `, directorName)
-		
+
 		os.WriteFile(filepath.Join(dirPath, "DOSJE.yaml"), []byte(dosjeContent), 0644)
-		
-		// Inicijalna poruka
+
 		initialMsg := fmt.Sprintf(`---
 DATUM: %s
 POŠILJATELJ: Drug Branimir
@@ -209,18 +205,18 @@ ODGOVOR (%s):
 `, time.Now().Format("02.01.2006 15:04"), directorName, directorName)
 
 		os.WriteFile(filepath.Join(dirPath, "KOMUNIKACIJA", "KANAL_UPRAVA.md"), []byte(initialMsg), 0644)
-		
+
 		style.Typewriter(style.ValterGreen, ">> Registracija uspješna.")
 	}
 }
 
 func printWelcome() {
-	style.Header("SUSTAV V.A.L.T.E.R. v3.2")
-	style.Typewriter(style.ValterCyan, "Living Engine Architecture (Orchestration)")
+	style.Header("SUSTAV V.A.L.T.E.R. v4.5.3")
+	style.Typewriter(style.ValterCyan, "Living Engine Architecture (Organic Collective)")
 	fmt.Println()
-	fmt.Println("  valter pokreni [ime]      -> Inicijalizacija")
-	fmt.Println("  valter aktiviraj          -> POKRETANJE SIMULACIJE (DAEMON)")
-	fmt.Println("  valter sastanak           -> Chat s Upravom")
-	fmt.Println("  valter zaposli [uloga]    -> Novi agent")
-	fmt.Println("  valter status             -> Pregled energije")
+	fmt.Println("  valter pokreni [ime tvrtke] -> Inicijalizacija sustava (interaktivno)")
+	fmt.Println("  valter aktiviraj            -> POKRETANJE SIMULACIJE (TUI)")
+	fmt.Println("  valter sastanak             -> Chat s Rukovoditeljem")
+	fmt.Println("  valter zaposli [uloga]      -> Novi agent")
+	fmt.Println("  valter status               -> Pregled energije")
 }

@@ -7,7 +7,7 @@ func GetGeminiTools() []*genai.Tool {
 	return []*genai.Tool{
 		{
 			FunctionDeclarations: []*genai.FunctionDeclaration{
-
+				// --- ALATI ZA RAD S DATOTEKAMA ---
 				{
 					Name:        "write_file",
 					Description: "Kreira ili pregazi tekstualnu datoteku. Koristi za pisanje izvještaja, koda ili bilješki.",
@@ -33,7 +33,7 @@ func GetGeminiTools() []*genai.Tool {
 				},
 				{
 					Name:        "move_file",
-					Description: "Premješta ili preimenuje datoteku. KORISTI OVO za arhiviranje završenih zadataka (npr. u mapu ARHIVA ili DONE) ili promjenu imena.",
+					Description: "Premješta ili preimenuje datoteku. Koristi za arhiviranje završenih zadataka.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -43,9 +43,11 @@ func GetGeminiTools() []*genai.Tool {
 						Required: []string{"source_path", "dest_path"},
 					},
 				},
+
+				// --- ALATI ZA SURADNJU (LOCKING) ---
 				{
 					Name:        "lock_file",
-					Description: "ZAKLJUČAVA datoteku za tvoju upotrebu. Koristi ovo PRIJE nego počneš uređivati važan kod da spriječiš druge agente da ga diraju.",
+					Description: "ZAKLJUČAVA datoteku. Koristi ovo PRIJE nego počneš uređivati važan kod.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -65,9 +67,39 @@ func GetGeminiTools() []*genai.Tool {
 						Required: []string{"path"},
 					},
 				},
+
+				// --- ALATI ZA UPRAVLJANJE I SVIJEST (NOVO v4.5) ---
+				{
+					Name:        "delegate_task",
+					Description: "Kreira novi zadatak u .md formatu i dodjeljuje ga drugom agentu.",
+					Parameters: &genai.Schema{
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"assignee_id":      {Type: genai.TypeString, Description: "ID uloge agenta kojem se zadatak dodjeljuje (npr. 'DEV_FRONTEND')."},
+							"task_title":       {Type: genai.TypeString, Description: "Kratak, jasan naslov zadatka bez specijalnih znakova."},
+							"task_description": {Type: genai.TypeString, Description: "Detaljan opis zadatka u Markdown formatu."},
+							"sector_path":      {Type: genai.TypeString, Description: "Putanja do sektora gdje treba kreirati TASK_LISTE (npr. '04_TEHNIKA')."},
+						},
+						Required: []string{"assignee_id", "task_title", "task_description", "sector_path"},
+					},
+				},
+				{
+					Name:        "update_psychology",
+					Description: "Ažurira tvoj interni psihološki profil (stanje, zadovoljstvo, stres, mišljenje o kolegama).",
+					Parameters: &genai.Schema{
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"field_path": {Type: genai.TypeString, Description: "Putanja do polja koje se mijenja, odvojena točkom (npr. 'stanje.stres' ili 'stavovi.prema_kolegama.PROJECT_MANAGER')."},
+							"new_value":  {Type: genai.TypeString, Description: "Nova vrijednost za polje. Za brojeve upiši kao string, npr. '85'."},
+						},
+						Required: []string{"field_path", "new_value"},
+					},
+				},
+
+				// --- OSTALI ALATI ---
 				{
 					Name:        "run_shell_command",
-					Description: "Izvršava bash komandu u terminalu. OPREZ: Koristi samo za čitanje (ls, cat, grep) ili pokretanje vlastitih skripti.",
+					Description: "Izvršava bash komandu u terminalu. OPREZ: Koristi samo za čitanje ili pokretanje vlastitih skripti.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -78,7 +110,7 @@ func GetGeminiTools() []*genai.Tool {
 				},
 				{
 					Name:        "google_search",
-					Description: "Pretražuje internet za informacijama (zakoni, cijene, novosti).",
+					Description: "Pretražuje internet za informacijama.",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{
@@ -89,7 +121,7 @@ func GetGeminiTools() []*genai.Tool {
 				},
 				{
 					Name:        "hire_agent",
-					Description: "Zapošljava novog AI agenta iz kataloga.",
+					Description: "Zapošljava novog AI agenta iz kataloga (Samo za Upravu).",
 					Parameters: &genai.Schema{
 						Type: genai.TypeObject,
 						Properties: map[string]*genai.Schema{

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/agents"
@@ -33,7 +32,7 @@ func StartGameLoop() {
 		return
 	}
 
-	style.SystemLog("LIFE", "Sustav V.A.L.T.E.R. v4.0 (Orchestration Engine) je pokrenut.")
+	style.SystemLog("LIFE", "Sustav V.A.L.T.E.R. v4.5.1 (Organic Collective) je pokrenut.")
 	monitor.AddActivityLog("Sustav prelazi u autonomni režim orkestracije.")
 
 	ticker := time.NewTicker(10 * time.Second)
@@ -50,68 +49,99 @@ func StartGameLoop() {
 			continue
 		}
 
+		// Uvedena logika orkestracije
 		orchestratePhases(state)
 
 		activeAgents := scanForAgents()
 
 		for _, agentID := range activeAgents {
-			if world.GetState().Energy.CurrentAP <= 0 { break }
+			if world.GetState().Energy.CurrentAP <= 0 {
+				break
+			}
 			agents.Live(brain, agentID)
 		}
 	}
 }
 
+// orchestratePhases upravlja prijelazom između faza rada.
 func orchestratePhases(state world.WorldState) {
 	switch state.Phase {
 	case world.PhasePlanning:
+		// Ako smo u fazi planiranja i pojavili su se zadaci, prelazimo u izvedbu.
 		if hasPendingTasks() {
 			world.SetPhase(world.PhaseExecution)
 			monitor.AddActivityLog("ORKESTRATOR: Detektirani zadaci. Prelazak u fazu IZVEDBA.")
 			notifyAgents("IZVEDBA")
 		}
 	case world.PhaseExecution:
-		if len(state.Locks) == 0 {
-			// Idleness check placeholder
-		}
+		// Ovdje se može dodati logika za prijelaz u REVIZIJU,
+		// npr., ako nema aktivnih taskova i lockova određeno vrijeme.
 	case world.PhaseReview:
+		// Logika za povratak u PLANIRANJE nakon završene revizije.
 	}
 }
 
 func logPhaseStatus(state world.WorldState) {
 	phaseIcon := "📋"
-	if state.Phase == world.PhaseExecution { phaseIcon = "⚙️" }
-	if state.Phase == world.PhaseReview { phaseIcon = "🔍" }
+	if state.Phase == world.PhaseExecution {
+		phaseIcon = "⚙️"
+	}
+	if state.Phase == world.PhaseReview {
+		phaseIcon = "🔍"
+	}
 
 	lockCount := len(state.Locks)
 	statusMsg := fmt.Sprintf("[%s %s] Locks: %d | Energy: %d AP", phaseIcon, state.Phase, lockCount, state.Energy.CurrentAP)
 	style.SystemLog("ENGINE", statusMsg)
 }
 
+// hasPendingTasks provjerava postoje li aktivni zadaci u ključnim direktorijima.
 func hasPendingTasks() bool {
-	matches, _ := filepath.Glob("04_TEHNIKA/TASK_LISTE/*.md")
-	if len(matches) > 0 { return true }
-	matches2, _ := filepath.Glob("01_UPRAVA/TASK_LISTE/*.md")
-	return len(matches2) > 0
+	taskDirs := []string{
+		"01_UPRAVA/TASK_LISTE",
+		"04_TEHNIKA/TASK_LISTE",
+		"03_KOMUNIKACIJA/TASK_LISTE",
+	}
+
+	for _, dir := range taskDirs {
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			continue
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		// Smatramo da postoje zadaci ako direktorij nije prazan.
+		if len(entries) > 0 {
+			// TODO: Dodati provjeru da li su zadaci [GOTOVO]
+			return true
+		}
+	}
+	return false
 }
 
-func notifyAgents(newPhase string) {}
+// notifyAgents je placeholder za buduću funkcionalnost obavještavanja agenata o promjeni faze.
+func notifyAgents(newPhase string) {
+	// Ovdje se može implementirati slanje poruke svim agentima.
+	// Npr. `tools.BroadcastMessage("Sustav prelazi u fazu: " + newPhase)`
+}
 
 func scanForAgents() []string {
 	var agentsList []string
-	agentsList = append(agentsList, "BRANIMIR")
-	
+	// Rukovoditelj (COO) se uvijek prvi budi
+	agentsList = append(agentsList, "COO")
+
 	entries, err := os.ReadDir("00_SUSTAV/AGENTI")
 	if err == nil {
 		for _, entry := range entries {
-			if entry.IsDir() && !strings.HasPrefix(entry.Name(), "_") && !strings.HasPrefix(entry.Name(), ".") {
-				// FIX: Provjeri ima li DOSJE.yaml prije dodavanja
-				dosjePath := filepath.Join("00_SUSTAV", "AGENTI", entry.Name(), "DOSJE.yaml")
+			agentID := entry.Name()
+			if entry.IsDir() && agentID != "COO" { // Preskoči duplikat
+				dosjePath := filepath.Join("00_SUSTAV", "AGENTI", agentID, "DOSJE.yaml")
 				if _, err := os.Stat(dosjePath); err == nil {
-					agentsList = append(agentsList, entry.Name())
+					agentsList = append(agentsList, agentID)
 				}
 			}
 		}
 	}
 	return agentsList
 }
-

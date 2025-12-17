@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/tools" 
+	"github.com/Eris-Margeta/sustav-valter/internal/world"
 	"github.com/google/generative-ai-go/genai"
 	"google.golang.org/api/option"
 )
@@ -54,6 +55,13 @@ func NewGeminiProvider(apiKey, modelName string) (Provider, error) {
 }
 
 func (p *GeminiProvider) GenerateContent(prompt string, toolsConfig any) (*GenerateContentResponse, error) {
+	// --- ATOMIC ENERGY CHARGE (v4.5.7) ---
+	// Naplata se vrši neposredno prije slanja zahtjeva.
+	// Ovo garantira da se energija troši samo na stvarne API pozive.
+	if !world.SpendEnergy("APICall") {
+		return nil, fmt.Errorf("CRITICAL: Nedovoljno energije (0 AP) za komunikaciju s neuralnom mrežom")
+	}
+
 	// StartChat nasljeđuje alate postavljene na modelu (p.client.Tools)
 	cs := p.client.StartChat()
 

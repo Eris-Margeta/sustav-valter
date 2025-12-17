@@ -67,6 +67,9 @@ func InitializeBrain() (*Brain, error) {
 		return nil, fmt.Errorf("Greška pri spajanju na AI: %w", err)
 	}
 
+	// Inicijalizacija PM sustava (ako već nije)
+	world.InitPM()
+
 	return &Brain{
 		Config:   cfg,
 		Provider: provider,
@@ -76,24 +79,34 @@ func InitializeBrain() (*Brain, error) {
 
 // Think implementira ReAct petlju (Reasoning + Acting)
 func (b *Brain) Think(agentID string, systemPrompt string, userPrompt string, contextData string) (string, error) {
+	// NAPOMENA: Naplata energije (1 AP) je sada u Provideru (gemini.go).
+	// Ovdje ne skidamo energiju da izbjegnemo duplo naplaćivanje.
+
 	state, err := b.loadState()
 	var currentPrompt string
 	var startIteration int
+
+	// Učitavamo PM Board da agent vidi stanje projekata
+	pmBoardSummary, _ := world.GetBoardSummary()
 
 	if err == nil && state.ActiveRequest == userPrompt && state.AgentID == agentID && time.Since(state.LastUpdate) < 30*time.Minute {
 		style.SystemLog("MEMORY", fmt.Sprintf("Nastavljam prethodni proces agenta %s (Korak %d)", agentID, state.Iteration))
 		currentPrompt = state.History
 		startIteration = state.Iteration
 	} else {
+		// Ubacujemo PM Board u kontekst
 		currentPrompt = fmt.Sprintf(`
 %s
 
 --- KONTEKST TVRTKE (FILE SYSTEM) ---
 %s
+--- PROJECT MANAGEMENT BOARD (ZADACI) ---
+%s
+(NAPOMENA: Prije kreiranja novog zadatka, provjeri ovu ploču da izbjegneš duplikate!)
 --- KRAJ KONTEKSTA ---
 
 UPIT KORISNIKA: %s
-`, systemPrompt, contextData, userPrompt)
+`, systemPrompt, contextData, pmBoardSummary, userPrompt)
 		startIteration = 0
 	}
 
@@ -107,14 +120,11 @@ UPIT KORISNIKA: %s
 			return "Prekid: Dosegnut maksimalan broj kognitivnih ciklusa.", nil
 		}
 
-		if !world.SpendEnergy("THINK") {
-			return "Prekid: Nestalo energije usred misli.", nil
-		}
-
 		b.Limiter.Wait()
 		style.SystemLog("THINK", fmt.Sprintf("[%s] Ciklus obrade %d/%d...", agentID, iteration, maxIterations))
 		b.saveState(agentID, userPrompt, currentPrompt, iteration)
 
+		// Ovdje se događa HTTP request -> Provider skida 1 AP
 		response, err := b.Provider.GenerateContent(currentPrompt, nil)
 		if err != nil {
 			return "", fmt.Errorf("greška u kognitivnoj matrici: %v", err)
@@ -129,13 +139,15 @@ UPIT KORISNIKA: %s
 				fc := part.FunctionCall
 				style.SystemLog("ACTION", fmt.Sprintf("[%s] Nalog: %s", agentID, fc.Name))
 
+				// Specifični alati i dalje imaju dodatnu cijenu
 				actionType := "ACTION"
 				if fc.Name == "google_search" { actionType = "SEARCH" }
-				if fc.Name == "write_file" { actionType = "WRITE" }
 				if fc.Name == "hire_agent" { actionType = "HIRE" }
 
-				if !world.SpendEnergy(actionType) {
-					return fmt.Sprintf("Prekid: Nema dovoljno energije za alat %s.", fc.Name), nil
+				if actionType != "ACTION" {
+					if !world.SpendEnergy(actionType) {
+						return fmt.Sprintf("Prekid: Nema dovoljno energije za alat %s.", fc.Name), nil
+					}
 				}
 
 				result, err := b.executeTool(fc, agentID)
@@ -155,6 +167,14 @@ UPIT KORISNIKA: %s
 		}
 
 		currentPrompt += toolOutputs.String()
+		
+		// Osvježavamo PM Board u promptu nakon alata (možda je promijenjen)
+		newBoardSummary, _ := world.GetBoardSummary()
+		if newBoardSummary != pmBoardSummary {
+			currentPrompt += fmt.Sprintf("\n[AŽURIRANJE SUSTAVA: Stanje PM ploče se promijenilo]\n%s\n", newBoardSummary)
+			pmBoardSummary = newBoardSummary
+		}
+
 		currentPrompt += "\n[INSTRUKCIJA]: Analiziraj rezultat alata. Ako imaš dovoljno informacija, napiši konačan odgovor. Ako ne, pozovi sljedeći alat."
 		b.saveState(agentID, userPrompt, currentPrompt, iteration)
 	}
@@ -181,7 +201,13 @@ func (b *Brain) clearState() {
 	_ = os.Remove(BrainStateFile)
 }
 
+// executeTool prebacuje poziv na tool registry
+// Napomena: Proširit ćemo ovo u Fazi 2 s novim PM alatima
 func (b *Brain) executeTool(fc *providers.FunctionCall, agentID string) (string, error) {
+	// Prvo provjeri standardne alate u tools/tools.go
+	// Zatim nove PM alate u tools/pm_tools.go (koji ćemo kreirati)
+	
+	// Za sada koristimo postojeći switch, u idućem koraku ćemo ga refaktorirati da podrži PM alate
 	switch fc.Name {
 	case "write_file":
 		path, _ := fc.Args["path"].(string)
@@ -222,7 +248,6 @@ func (b *Brain) executeTool(fc *providers.FunctionCall, agentID string) (string,
 		}
 		return fmt.Sprintf("USPJEH: Agent '%s' je zaposlen.", roleID), nil
 	
-	// --- NOVI ALATI v4.5 ---
 	case "delegate_task":
 		assignee, _ := fc.Args["assignee_id"].(string)
 		title, _ := fc.Args["task_title"].(string)
@@ -238,7 +263,11 @@ func (b *Brain) executeTool(fc *providers.FunctionCall, agentID string) (string,
 	case "google_search":
 		query, _ := fc.Args["query"].(string)
 		return tools.PerformGoogleSearch(query, b.Config.AI.Keys.GoogleSearchKey, b.Config.AI.Keys.GoogleSearchCX)
-		
+	
+	// --- NOVI PM ALATI (Placeholder - implementacija u Fazi 2) ---
+	case "pm_create_project", "pm_create_task", "pm_update_status":
+		return tools.ExecutePMTool(fc.Name, fc.Args, agentID) 
+
 	default:
 		return "", fmt.Errorf("nepoznat alat: %s", fc.Name)
 	}

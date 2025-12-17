@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"runtime"
 	"strings"
 	"time"
 
@@ -28,58 +28,28 @@ type AgentIdentity struct {
 	Level       int
 }
 
-const UniversalSystemPromptV45 = `
-TI SI: %s
-ULOGA: %s (%s)
-RAZINA: %d
-ENERGIJA: %d AP
-VRIJEME: %s
-
-%s
-
-## PSIHOLOŠKI PROFIL:
-%s
-
-## ZAPOVJEDNI LANAC:
-%s
-
-## DOKTRINA v4.5.5 (KOLEKTIV I IDENTITET):
-Tvoje ponašanje mora biti u skladu s tvojim karakterom i pozicijom.
-- **IDENTITET:** U svakoj komunikaciji (e-mail, izvještaj, poruka), potpiši se svojim punim imenom i titulom (npr. "Drug Branimir, Operativni Rukovoditelj").
-- **HIJERARHIJA:** Poštuj zapovjedni lanac. Naredbe nadređenih su prioritet.
-- **SURADNJA:** Koristi alat 'delegate_task' za dodjelu zadataka.
-- **SAMOSVIJEST:** Koristi alat 'update_psychology' da zabilježiš promjene u svom stanju.
-- **PROTOKOL ZAKLJUČAVANJA:** Prije 'write_file' pozovi 'lock_file'. Nakon posla, pozovi 'unlock_file'.
-`
-
 func getLivingPrompt(identity *AgentIdentity, hasMessage bool, activeTask string) string {
 	state := world.GetState()
 	now := time.Now().Format("15:04:05")
+	
+	// Učitavanje psihološkog profila
 	psihaPath := filepath.Join(identity.HomePath, "PSIHA.yaml")
 	psihaContent, _ := os.ReadFile(psihaPath)
 	psihaText := string(psihaContent)
-	var hierarchyInfo, specialDoctrine string
+	
+	var hierarchyInfo string
+	
+	// Učitavanje instinkata iz kataloga (DNK)
+	var instincts string
+	if bp, ok := genesis.GetBlueprint(identity.RoleID); ok {
+		instincts = bp.Instincts
+	} else {
+		instincts = "Nema definiranih instinkata. Koristi opći zdrav razum."
+	}
 
+	// Hijerarhija
 	if identity.RoleID == "COO" {
 		hierarchyInfo = "Odgovaraš direktno Generalnom Direktoru. Vodiš Menadžment i Operativu."
-		var doctrineBuilder strings.Builder
-		doctrineBuilder.WriteString("## DOKTRINA RUKOVOĐENJA (DELEGIRANJE)\n")
-		doctrineBuilder.WriteString("Tvoja primarna zadaća NIJE da izvršavaš operativne zadatke. Tvoja zadaća je da DELEGIRAŠ.\n")
-		doctrineBuilder.WriteString("1. Analiziraj strateške ciljeve Direktora.\n")
-		doctrineBuilder.WriteString("2. Identificiraj potrebne stručnjake iz Kataloga ispod.\n")
-		doctrineBuilder.WriteString("3. Koristi alat 'hire_agent' da zaposliš kompletan tim.\n")
-		doctrineBuilder.WriteString("4. Koristi 'delegate_task' da im dodijeliš specifične zadatke.\n\n")
-		doctrineBuilder.WriteString("## KATALOG DOSTUPNIH ULOGA (RESURSI):\n")
-		keys := make([]string, 0, len(genesis.SystemCatalog))
-		for k := range genesis.SystemCatalog {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			bp := genesis.SystemCatalog[key]
-			doctrineBuilder.WriteString(fmt.Sprintf("- %s (%s, Razina %d)\n", key, bp.FullName, bp.Level))
-		}
-		specialDoctrine = doctrineBuilder.String()
 	} else {
 		switch identity.Level {
 		case 1:
@@ -93,9 +63,21 @@ func getLivingPrompt(identity *AgentIdentity, hasMessage bool, activeTask string
 		}
 	}
 
-	base := fmt.Sprintf(UniversalSystemPromptV45,
-		identity.Name, identity.RoleName, identity.RoleID, identity.Level,
-		state.Energy.CurrentAP, now, specialDoctrine, indent(psihaText, "  "), hierarchyInfo)
+	// Detekcija okoline (OS)
+	osInfo := fmt.Sprintf("%s (%s)", runtime.GOOS, runtime.GOARCH)
+
+	// Konstrukcija prompta s novim parametrima (v4.5.7)
+	base := fmt.Sprintf(UniversalSystemPromptV457,
+		identity.Name, 
+		identity.RoleID, // Uloga (COO)
+		identity.RoleName, // Puni naziv uloge
+		identity.Level,
+		state.Energy.CurrentAP,
+		osInfo, // Okolina
+		now, 
+		indent(instincts, "  "), // DNA Instinkti
+		indent(psihaText, "  "), 
+		hierarchyInfo)
 
 	context := "\n## TRENUTNI KONTEKST:\n"
 	if hasMessage {
@@ -103,7 +85,7 @@ func getLivingPrompt(identity *AgentIdentity, hasMessage bool, activeTask string
 	} else if activeTask != "" {
 		context += fmt.Sprintf("- [AKTIVNO] Radiš na zadatku: %s.\n", activeTask)
 	} else {
-		context += "- [SLOBODNO] Nemaš vanjskih naredbi. Samoinicijativno pronađi posao.\n"
+		context += "- [SLOBODNO] Nemaš vanjskih naredbi. Provjeri PM ploču ('pm_read_board') za nove zadatke.\n"
 	}
 	return base + context
 }
@@ -114,9 +96,12 @@ func Live(brain *kernel.Brain, agentID string) {
 		return
 	}
 
-	world.UpdateAgentStatus(identity.Name, identity.RoleID, "POKRETANJE", "Inicijalizacija...")
+	// FIX v4.5.7: Koristimo RoleID kao ključ za status da bi TUI radio ispravno
+	world.UpdateAgentStatus(identity.RoleID, identity.RoleName, "POKRETANJE", "Inicijalizacija...")
+	
 	inboxState, lastMsg := checkInbox(identity)
 	activeTask := checkTasks(identity)
+	
 	status, goal := "MIROVANJE", "Čeka podražaj..."
 	if inboxState == comms.StatusAgentTurn {
 		status, goal = "KOMUNIKACIJA", "Obrađuje poruku"
@@ -124,27 +109,33 @@ func Live(brain *kernel.Brain, agentID string) {
 	if activeTask != "" {
 		status, goal = "RAD", fmt.Sprintf("Radi: %s", filepath.Base(activeTask))
 	}
-	world.UpdateAgentStatus(identity.Name, identity.RoleID, status, goal)
+	
+	world.UpdateAgentStatus(identity.RoleID, identity.RoleName, status, goal)
 
+	// Ako nema posla i nismo u komunikaciji
 	if inboxState != comms.StatusAgentTurn && activeTask == "" {
+		// Više razine rade proaktivno
 		if identity.Level >= 3 {
+			// Niže razine (radnici) miruju da štede energiju
 			return
 		}
-		goal = "Proaktivni nadzor sektora"
-		world.UpdateAgentStatus(identity.Name, identity.RoleID, "NADZOR", goal)
+		goal = "Analiza PM ploče"
+		world.UpdateAgentStatus(identity.RoleID, identity.RoleName, "NADZOR", goal)
 	}
 
-	if !world.SpendEnergy("THINK") {
+	// Naplata se vrši u Brain.Think, ovdje samo provjeravamo ima li smisla zvati
+	if world.GetState().Energy.CurrentAP <= 0 {
 		return
 	}
 
 	systemPrompt := getLivingPrompt(identity, inboxState == comms.StatusAgentTurn, activeTask)
-	userPrompt := "Nastavi s radom."
+	
+	userPrompt := "Provjeri stanje PM ploče i nastavi s radom."
 	if inboxState == comms.StatusAgentTurn {
 		userPrompt = fmt.Sprintf("NOVA PORUKA:\n%s\n\nAnaliziraj i odgovori.", lastMsg)
 	} else if activeTask != "" {
 		taskContent, _ := tools.ReadFile(activeTask)
-		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak.", activeTask, taskContent)
+		userPrompt = fmt.Sprintf("ZADATAK (%s):\n%s\n\nIzvrši sljedeći korak. Koristi 'pm_update_status' za bilježenje napretka.", activeTask, taskContent)
 	}
 
 	monitor.AddActivityLog(fmt.Sprintf("%s: %s", identity.Name, goal))
@@ -198,7 +189,6 @@ func loadIdentity(agentID string) (*AgentIdentity, error) {
 }
 
 func checkInbox(id *AgentIdentity) (comms.ChannelStatus, string) {
-	// HOTFIX: Ispravljen poziv funkcije
 	status, msg, _ := comms.CheckChannelState(id.ChannelPath, id.Name)
 	if status == comms.StatusAgentTurn {
 		return status, msg
@@ -216,7 +206,6 @@ func checkInbox(id *AgentIdentity) (comms.ChannelStatus, string) {
 
 		if directorDir != "" {
 			kanalUpravaPath := filepath.Join("05_LJUDI", directorDir, "KOMUNIKACIJA", "KANAL_UPRAVA.md")
-			// HOTFIX: Ispravljen poziv funkcije i vraćanje vrijednosti
 			status, msg, _ := comms.CheckChannelState(kanalUpravaPath, id.Name)
 			return status, msg
 		}
@@ -238,10 +227,12 @@ func checkTasks(id *AgentIdentity) string {
 	for _, entry := range entries {
 		filename := entry.Name()
 		if !entry.IsDir() && strings.HasSuffix(filename, ".md") {
+			// Provjeravamo je li task dodijeljen ovoj ulozi
 			if strings.Contains(strings.ToUpper(filename), id.RoleID) {
 				path := filepath.Join(taskDir, filename)
 				contentBytes, _ := os.ReadFile(path)
-				if !strings.Contains(string(contentBytes), "[GOTOVO]") {
+				// Ako nije gotov, to je aktivni task
+				if !strings.Contains(string(contentBytes), "[GOTOVO]") && !strings.Contains(string(contentBytes), "[RIJEŠENO]") {
 					return path
 				}
 			}

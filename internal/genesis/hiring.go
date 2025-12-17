@@ -65,8 +65,20 @@ func HireAgent(roleKey string) error {
 	style.Header(fmt.Sprintf("KADROVSKA SLUŽBA: PROCESIRAM '%s' (%s)", blueprint.FullName, blueprint.RoleName))
 
 	agentHome := filepath.Join("00_SUSTAV", "AGENTI", matchedID)
-	folders := []string{ agentHome, filepath.Join(agentHome, "ALATI"), filepath.Join(agentHome, "MEMORIJA"), filepath.Join(agentHome, "LOG"), }
-	for _, f := range folders { os.MkdirAll(f, 0755) }
+	
+	// NOVO (v4.5.7): Kreiranje foldera 'MISLI' za mentalnu higijenu i 'STATE' za globalni sustav
+	folders := []string{
+		agentHome,
+		filepath.Join(agentHome, "ALATI"),
+		filepath.Join(agentHome, "MEMORIJA"),
+		filepath.Join(agentHome, "MEMORIJA", "MISLI"), // Ovdje idu interni monolozi
+		filepath.Join(agentHome, "LOG"),
+		"00_SUSTAV/STATE", // Za Project Management DB
+	}
+	
+	for _, f := range folders {
+		os.MkdirAll(f, 0755)
+	}
 	os.MkdirAll(blueprint.Sector, 0755)
 
 	dosjePath := filepath.Join(agentHome, "DOSJE.yaml")

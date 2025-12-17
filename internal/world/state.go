@@ -73,6 +73,22 @@ func GetState() WorldState {
 	return *current
 }
 
+// AddEnergy omogućuje ručno dodavanje energije (Cheat Code za Devove)
+func AddEnergy(amount int) {
+	stateMutex.Lock()
+	defer stateMutex.Unlock()
+
+	if current != nil {
+		current.Energy.CurrentAP += amount
+		// Ne dozvoljavamo da pređe MaxAP (ili dozvoljavamo za testiranje? Ipak limitiramo.)
+		if current.Energy.CurrentAP > current.Energy.MaxAP {
+			current.Energy.CurrentAP = current.Energy.MaxAP
+		}
+		saveState()
+		style.SystemLog("DEBUG", fmt.Sprintf("Dodano %d AP. Trenutno stanje: %d AP", amount, current.Energy.CurrentAP))
+	}
+}
+
 func SpendEnergy(actionType string) bool {
 	stateMutex.Lock()
 	defer stateMutex.Unlock()
@@ -81,6 +97,8 @@ func SpendEnergy(actionType string) bool {
 	switch actionType {
 	case "THINK":
 		cost = CostThink
+	case "APICall":
+		cost = CostAPICall
 	case "READ":
 		cost = CostRead
 	case "WRITE":

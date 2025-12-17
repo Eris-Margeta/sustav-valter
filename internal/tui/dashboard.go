@@ -67,7 +67,6 @@ func InitialModel() MainModel {
 	ta.Placeholder = "Upiši naredbu... (Enter za slanje, Alt+Enter za novi red)"
 	ta.Focus()
 	ta.SetHeight(3)
-	// Uklonjena neispravna linija - koristimo default keymap
 	ta.KeyMap.InsertNewline.SetEnabled(true) 
 
 	return MainModel{
@@ -95,11 +94,17 @@ func (m MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
-		// Globalni prečaci koji uvijek rade
+		// Globalni prečaci
 		switch msg.String() {
 		case "ctrl+c":
 			m.Quitting = true
 			return m, tea.Quit
+		
+		// CHEAT CODE: Dodavanje energije za testiranje
+		case "+":
+			world.AddEnergy(100)
+			return m, nil
+
 		case "f1", "f2", "f3", "f4", "f5", "tab", "shift+tab":
 			switch msg.String() {
 			case "f1": m.ActiveTab = 0
@@ -112,6 +117,20 @@ func (m MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.onTabChange()
 			return m, nil 
+		}
+
+		// Navigacija kroz agente (CTRL + Strelice)
+		if m.ActiveTab == 1 {
+			switch msg.String() {
+			case "ctrl+up", "ctrl+k":
+				m.SelectedAgent = max(0, m.SelectedAgent-1)
+				m.loadChat()
+				return m, nil
+			case "ctrl+down", "ctrl+j":
+				m.SelectedAgent = min(len(m.AgentsList)-1, m.SelectedAgent+1)
+				m.loadChat()
+				return m, nil
+			}
 		}
 
 		if m.ChatInput.Focused() {
@@ -145,6 +164,7 @@ func (m MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.WorldState = world.GetState()
 		m.ActivityLogs, m.DebugLogs = monitor.GetRecentLogs()
 		if m.ActiveTab == 1 { m.loadChat() }
+		// Refresh lista svakih 5 sekundi
 		if time.Now().Second()%5 == 0 {
 			if m.ActiveTab == 0 || m.ActiveTab == 1 { m.refreshAgentsList() }
 			if m.ActiveTab == 4 { m.refreshPersonnelList() }
@@ -166,13 +186,6 @@ func (m *MainModel) onTabChange() {
 }
 
 func updateComm(m MainModel, msg tea.Msg) (MainModel, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		switch msg.String() {
-		case "up": m.SelectedAgent = max(0, m.SelectedAgent-1); m.loadChat()
-		case "down": m.SelectedAgent = min(len(m.AgentsList)-1, m.SelectedAgent+1); m.loadChat()
-		}
-	}
 	m.ChatViewport, _ = m.ChatViewport.Update(msg)
 	return m, nil
 }
@@ -238,6 +251,8 @@ func (m *MainModel) refreshAgentsList() {
 	var agentIDs []string
 	entries, _ := os.ReadDir("00_SUSTAV/AGENTI")
 	for _, e := range entries { if e.IsDir() { agentIDs = append(agentIDs, e.Name()) } }
+	
+	// Sortiranje po važnosti
 	sort.Slice(agentIDs, func(i, j int) bool {
 		if agentIDs[i] == "COO" { return true }
 		if agentIDs[j] == "COO" { return false }
@@ -252,8 +267,16 @@ func (m *MainModel) loadChat() {
 	agentID := m.AgentsList[m.SelectedAgent]
 	path := findChannelPath(agentID)
 	if path == "" { m.ChatViewport.SetContent("Kanal nije pronađen."); return }
+	
 	content, _ := os.ReadFile(path)
 	strContent := string(content)
+	
+	// Ako je sadržaj prevelik, uzmi zadnjih 10000 znakova da ubrzaš TUI
+	if len(strContent) > 10000 {
+		strContent = strContent[len(strContent)-10000:]
+		strContent = "[...STARIJE PORUKE SKRIVENE...]\n" + strContent
+	}
+
 	if strContent != m.ChatHistory {
 		m.ChatHistory = strContent
 		m.ChatViewport.SetContent(strings.ReplaceAll(strContent, "---", strings.Repeat("─", 20)))
@@ -356,7 +379,7 @@ func (m MainModel) View() string {
 func renderHeader(m MainModel) string {
 	phase := fmt.Sprintf("⚙️ FAZA: %s", m.WorldState.Phase)
 	energy := fmt.Sprintf("⚡ %d/%d AP", m.WorldState.Energy.CurrentAP, m.WorldState.Energy.MaxAP)
-	status := StatusBarStyle.Width(m.Width-2).Render(lipgloss.JoinHorizontal(lipgloss.Center, TitleStyle.Render(" V.A.L.T.E.R. v4.5.5 "), " ", lipgloss.NewStyle().Foreground(ColorCRTAmber).Render(energy), " ", lipgloss.NewStyle().Foreground(ColorCRTGreen).Render(phase)))
+	status := StatusBarStyle.Width(m.Width-2).Render(lipgloss.JoinHorizontal(lipgloss.Center, TitleStyle.Render(" V.A.L.T.E.R. v4.5.7 "), " ", lipgloss.NewStyle().Foreground(ColorCRTAmber).Render(energy), " ", lipgloss.NewStyle().Foreground(ColorCRTGreen).Render(phase)))
 	tabs := []string{"[F1:Nadzor]", "[F2:Komunikacija]", "[F3:Izvješća]", "[F4:Arhiva]", "[F5:Zaposleni]"}
 	var renderedTabs []string
 	for i, t := range tabs {
@@ -369,30 +392,49 @@ func renderHeader(m MainModel) string {
 
 func renderOverwatch(m MainModel) string {
 	var agentBoxes []string
-	var agents []*world.AgentRuntime
-	for _, agentID := range m.AgentsList {
-		if a, ok := m.WorldState.Agents[agentID]; ok {
-			agents = append(agents, a)
+	
+	// Iteriramo kroz RoleIDs (npr. "COO", "DEV_BACKEND")
+	for _, roleID := range m.AgentsList {
+		var agentRuntime *world.AgentRuntime
+		var agentName = roleID // Default name is RoleID if Dosje missing
+
+		// 1. Pokušaj naći u WorldState (Live status)
+		if a, ok := m.WorldState.Agents[roleID]; ok {
+			agentRuntime = a
+			agentName = a.Name // "Drug Branimir"
 		} else {
-			var foundName string
-			dosjePath := filepath.Join("00_SUSTAV", "AGENTI", agentID, "DOSJE.yaml")
+			// 2. Ako nije živ, pročitaj Dosje za ime
+			dosjePath := filepath.Join("00_SUSTAV", "AGENTI", roleID, "DOSJE.yaml")
 			if data, err := os.ReadFile(dosjePath); err == nil {
 				var dosje DosjeData
 				if yaml.Unmarshal(data, &dosje) == nil {
-					foundName = dosje.Identitet.Ime
+					agentName = dosje.Identitet.Ime
 				}
 			}
-			if foundName == "" { foundName = agentID }
-			agents = append(agents, &world.AgentRuntime{Name: foundName, Role: agentID, Status: "Učitavanje..."})
+			// Placeholder runtime za prikaz
+			agentRuntime = &world.AgentRuntime{
+				Name: agentName,
+				Role: roleID,
+				Status: "OFFLINE",
+				CurrentGoal: "Nedostupan",
+			}
 		}
-	}
-	for _, a := range agents {
-		color := GetStatusColor(a.Status)
-		icon := map[string]string{"RAD": "⚡", "KOMUNIKACIJA": "💬", "NADZOR": "👁️"}[a.Status]
+
+		color := GetStatusColor(agentRuntime.Status)
+		icon := map[string]string{"RAD": "⚡", "KOMUNIKACIJA": "💬", "NADZOR": "👁️"}[agentRuntime.Status]
 		if icon == "" { icon = "💤" }
-		box := AgentCardStyle.Copy().BorderForeground(color).Width(32).Height(6).Render(fmt.Sprintf("%s %s\n%s\n[%s]\n> %s", icon, lipgloss.NewStyle().Bold(true).Foreground(color).Render(strings.ToUpper(a.Role)), Truncate(a.Name, 28), a.Status, Truncate(a.CurrentGoal, 28)))
+		
+		box := AgentCardStyle.Copy().BorderForeground(color).Width(32).Height(6).Render(
+			fmt.Sprintf("%s %s\n%s\n[%s]\n> %s", 
+				icon, 
+				lipgloss.NewStyle().Bold(true).Foreground(color).Render(strings.ToUpper(agentRuntime.Role)), 
+				Truncate(agentRuntime.Name, 28), 
+				agentRuntime.Status, 
+				Truncate(agentRuntime.CurrentGoal, 28)))
+		
 		agentBoxes = append(agentBoxes, box)
 	}
+
 	rows, currentRow, itemsPerRow := "", "", (m.Width/36); if itemsPerRow < 1 { itemsPerRow = 1 }
 	for i, box := range agentBoxes {
 		currentRow = lipgloss.JoinHorizontal(lipgloss.Top, currentRow, box)
@@ -400,16 +442,20 @@ func renderOverwatch(m MainModel) string {
 			rows = lipgloss.JoinVertical(lipgloss.Top, rows, currentRow); currentRow = ""
 		}
 	}
+	
 	logHeight := m.Height - lipgloss.Height(rows) - 8 - 2; if logHeight < 6 { logHeight = 6 }
 	halfWidth := (m.Width / 2) - 4; logContentHeight := logHeight - 2
+	
 	getLastNLogs := func(logs []string) string {
 		start := 0; if len(logs) > logContentHeight { start = len(logs) - logContentHeight }
 		var clipped []string
 		for _, l := range logs[start:] { clipped = append(clipped, Truncate(l, halfWidth-4)) }
 		return strings.Join(clipped, "\n")
 	}
+	
 	actBox := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(ColorCRTGreen).Width(halfWidth).Height(logHeight).Render(LogTitleStyle.Render("AKTIVNOSTI SUSTAVA") + "\n" + getLastNLogs(m.ActivityLogs))
 	debBox := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(ColorDim).Width(halfWidth).Height(logHeight).Render(LogTitleStyle.Foreground(ColorDim).Render("DEBUG KONZOLA") + "\n" + lipgloss.NewStyle().Foreground(ColorDim).Render(getLastNLogs(m.DebugLogs)))
+	
 	return lipgloss.JoinVertical(lipgloss.Left, rows, lipgloss.JoinHorizontal(lipgloss.Top, actBox, debBox))
 }
 

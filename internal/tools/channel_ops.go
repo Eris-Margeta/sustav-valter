@@ -93,7 +93,7 @@ func ReadLastAgentMessage(path string) (string, error) {
 		return "", nil
 	}
 	
-	// Uzimamo zadnji blok (pazi: split može vratiti prazan prvi element ako fajl počinje s ---)
+	// Uzimamo zadnji blok koji nije prazan
 	var lastBlock string
 	for i := len(blocks) - 1; i >= 0; i-- {
 		if strings.TrimSpace(blocks[i]) != "" {
@@ -114,14 +114,16 @@ func ReadLastAgentMessage(path string) (string, error) {
 	inBody := false
 	
 	for _, line := range lines {
+		// Prekidamo čitanje kad naiđemo na odgovor
 		if strings.HasPrefix(line, "ODGOVOR (") {
-			break // Kraj poruke agenta
+			break 
 		}
 		
 		if inBody {
 			bodyBuilder.WriteString(line + "\n")
 		}
 		
+		// Tijelo počinje nakon linije PREDMET, ali moramo preskočiti prazan red
 		if strings.HasPrefix(line, "PREDMET:") {
 			inBody = true
 		}

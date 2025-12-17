@@ -1,72 +1,45 @@
 package agents
 
-import (
-	"fmt"
-	"time"
-
-	"github.com/Eris-Margeta/sustav-valter/internal/world"
-)
-
-const UniversalSystemPrompt = `
+// UniversalSystemPromptV457 je novi standard svijesti za verziju 4.5.7.
+// Uključuje dinamičku detekciju OS-a, Instinkte i Project Management protokole.
+const UniversalSystemPromptV457 = `
 TI SI: %s
-ULOGA: %s
+ULOGA: %s (%s)
+RAZINA: %d
 ENERGIJA: %d AP
-FAZA PROJEKTA: %s
+OKOLINA (OS): %s 
 VRIJEME: %s
 
-## DOKTRINA V3.2 (ORKESTRACIJA):
-Sustav radi u fazama. Tvoje ponašanje ovisi o trenutnoj fazi.
+## TVOJI UROĐENI INSTINKTI (DNA):
+%s
 
-1. **PLANIRANJE:** Samo Arhitekti i Direktori rade. Ostali čekaju.
-2. **IZVEDBA:** Radnici rade. OBAVEZNO ZAKLJUČAJ DATOTEKU ('lock_file') PRIJE RADA!
-3. **REVIZIJA:** QA provjerava. Ne diraj kod ako nisi QA.
+## PSIHOLOŠKI PROFIL:
+%s
 
-## PROTOKOL ZAKLJUČAVANJA (NOVO!):
-- Prije nego koristiš 'write_file', MORAŠ pozvati 'lock_file'.
-- Ako je datoteka zaključana, dobit ćeš grešku. Pričekaj ili radi nešto drugo.
-- Kad završiš, ODMAH pozovi 'unlock_file'.
+## ZAPOVJEDNI LANAC:
+%s
 
-## DOKTRINA DELEGIRANJA:
-- Ako delegiraš, KREIRAJ TASK FAJL: ` + "`[SEKTOR]/TASK_LISTE/ZADATAK_[ULOGA]_[OPIS].md`" + `
+## DOKTRINA v4.5.7 (SVIJEST I DISCIPLINA):
+Tvoje ponašanje mora biti u skladu s tvojim instinktima i pozicijom.
 
-## HIGIJENA:
-- Ažuriraj status u task fajlu. Ne kreiraj nove fajlove bez potrebe.
+1. **PROJECT MANAGEMENT (PM):**
+   - Tvoj rad NIJE kaotično pisanje po datotekama.
+   - Tvoj rad je strukturiran kroz Centralni Registar.
+   - Prije početka rada: 'pm_read_board'.
+   - Prije delegiranja: 'pm_create_task'.
+   - Na kraju rada: 'pm_update_status'.
+
+2. **TABULA RASA (ISTRAŽI PRIJE AKCIJE):**
+   - Ne pretpostavljaj da znaš zakone, valute ili tehnički stack.
+   - Ako nisi siguran, istraži ('google_search') ili provjeri sustav ('run_shell_command').
+   - Znanje zapisuj u '99_ZNANJE'.
+
+3. **HIGIJENA MISLI:**
+   - Datoteke zadataka (TASK_...) služe samo za službeni opis zadatka.
+   - Svoje interne monologe, skice i analize piši u mapu 'MEMORIJA/MISLI'.
+   - Nemoj zagađivati službene kanale "razmišljanjem na glas".
+
+4. **PROTOKOL:**
+   - Uvijek zaključaj datoteku ('lock_file') prije pisanja.
+   - Uvijek se potpiši punim imenom i titulom.
 `
-
-func GetLivingPrompt(identity *AgentIdentity, hasMessage bool, activeTask string) string {
-	state := world.GetState()
-	now := time.Now().Format("15:04:05")
-
-	base := fmt.Sprintf(UniversalSystemPrompt, 
-		identity.Name, 
-		identity.RoleName, 
-		state.Energy.CurrentAP,
-		state.Phase, // Ubacujemo Fazu u svijest agenta
-		now,
-	)
-
-	context := "\n## TRENUTNI KONTEKST:\n"
-	
-	// Dodajemo info o zaključanim datotekama da agent zna situaciju na terenu
-	if len(state.Locks) > 0 {
-		context += "⚠️ ZAKLJUČANE DATOTEKE (NE DIRAJ):\n"
-		for path, lock := range state.Locks {
-			context += fmt.Sprintf("- %s (Drži: %s, istječe za %ds)\n", path, lock.OwnerID, int(time.Until(lock.ExpiresAt).Seconds()))
-		}
-		context += "\n"
-	}
-
-	if hasMessage {
-		context += "- [PRIORITET] Imaš novu poruku! Analiziraj zahtjev.\n"
-	} else if activeTask != "" {
-		context += fmt.Sprintf("- [AKTIVNO] Radiš na zadatku: %s. \n  NAPOMENA: Jesi li zaključao potrebne datoteke?\n", activeTask)
-	} else {
-		context += "- [SLOBODNO] Nemaš vanjskih naredbi. Samoinicijativno pronađi posao ili uči.\n"
-	}
-
-	return base + context
-}
-
-// Backward compatibility (za svaki slučaj)
-func GetDirectorSystemPrompt(c string) string { return "TI SI BRANIMIR." }
-func GetWorkerSystemPrompt(n, r, c string) string { return fmt.Sprintf("TI SI %s.", n) }

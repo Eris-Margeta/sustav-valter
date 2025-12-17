@@ -2,30 +2,74 @@ package world
 
 import "time"
 
-// Cjenik Akcija (v3.2 - Orchestration Update)
-// Potičemo rad (I/O), naplaćujemo kognitivni napor.
+// Cjenik Akcija (v4.5.7 - Atomic Energy)
+// Naplata se vrši na razini Providera (HTTP Request)
 const (
-	CostThink      = 1  // Bazna cijena jednog ciklusa mozga
-	CostRead       = 0  // Besplatno (potičemo čitanje konteksta)
-	CostWrite      = 0  // Besplatno (potičemo stvaranje)
-	CostSearch     = 5  // Skupo! Neka koriste samo kad moraju.
-	CostHire       = 50 // Vrlo skupo.
-	CostSelfImprov = 10 // Učenje
-	CostToolUse    = 0  // Korištenje alata je besplatno (osim Searcha)
+	CostThink      = 0  // Besplatno (pokriveno kroz APICall)
+	CostAPICall    = 1  // Atomski trošak jednog zahtjeva prema AI
+	CostSearch     = 5  // Dodatni trošak za vanjski svijet
+	CostHire       = 50 // Visoki trošak administracije
+	CostRead       = 0
+	CostWrite      = 0
+	CostToolUse    = 0
+	CostSelfImprov = 0 // Vraćeno: Učenje je sada besplatno (pokriveno kroz APICall)
 )
 
 // Operativne Faze Sustava
 const (
-	PhasePlanning  = "PLANIRANJE" // Samo Branimir i Arhitekt
-	PhaseExecution = "IZVEDBA"    // Svi radnici (Locking aktivan)
-	PhaseReview    = "REVIZIJA"   // QA i Branimir
+	PhasePlanning  = "PLANIRANJE" // Strategija i PM
+	PhaseExecution = "IZVEDBA"    // Rad
+	PhaseReview    = "REVIZIJA"   // QA
 )
+
+// --- PROJECT MANAGEMENT STRUKTURE (NOVO v4.5.7) ---
+
+type TaskStatus string
+
+const (
+	TaskStatusTodo       TaskStatus = "TODO"
+	TaskStatusInProgress TaskStatus = "IN_PROGRESS"
+	TaskStatusBlocked    TaskStatus = "BLOCKED"
+	TaskStatusReview     TaskStatus = "REVIEW"
+	TaskStatusDone       TaskStatus = "DONE"
+)
+
+type PMTask struct {
+	ID          string     `json:"id"`
+	ProjectID   string     `json:"project_id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	Assignee    string     `json:"assignee"` // RoleID (npr. "DEV_BACKEND")
+	Status      TaskStatus `json:"status"`
+	Priority    string     `json:"priority"` // LOW, MEDIUM, HIGH, CRITICAL
+	CreatedBy   string     `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	Comments    []string   `json:"comments"` // Kratke bilješke o napretku
+}
+
+type PMProject struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Status      string    `json:"status"` // ACTIVE, ON_HOLD, COMPLETED
+	Owner       string    `json:"owner"`  // Usually COO or PM
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type PMBoard struct {
+	Projects []PMProject `json:"projects"`
+	Tasks    []PMTask    `json:"tasks"`
+	LastMod  time.Time   `json:"last_mod"`
+}
+
+// --- WORLD STATE ---
 
 type FileLock struct {
 	FilePath  string    `json:"file_path"`
-	OwnerID   string    `json:"owner_id"`   // Tko drži fajl (npr. "DEV_FRONTEND")
+	OwnerID   string    `json:"owner_id"`
 	LockedAt  time.Time `json:"locked_at"`
-	ExpiresAt time.Time `json:"expires_at"` // Sigurnosni mehanizam (da ne ostane zaključano zauvijek)
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 type WorldState struct {
@@ -35,14 +79,10 @@ type WorldState struct {
 		LastReset time.Time `json:"last_reset"`
 	} `json:"energy"`
 
-	// NOVO: Orkestracija
-	Phase string `json:"phase"` 
-	
-	// NOVO: Mutex za datoteke
-	Locks map[string]FileLock `json:"locks"` 
-
+	Phase  string              `json:"phase"`
+	Locks  map[string]FileLock `json:"locks"`
 	Agents map[string]*AgentRuntime `json:"agents"`
-	
+
 	GlobalStats struct {
 		TotalTasksCompleted int `json:"total_tasks_completed"`
 		TotalAPSpent        int `json:"total_ap_spent"`

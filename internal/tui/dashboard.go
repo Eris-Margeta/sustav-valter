@@ -20,7 +20,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// --- MODEL ---
+// --- MODEL --- (Strukture ostaju iste)
 
 type DosjeData struct {
 	Identitet struct {
@@ -94,17 +94,13 @@ func (m MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
-		// Globalni prečaci
 		switch msg.String() {
 		case "ctrl+c":
 			m.Quitting = true
 			return m, tea.Quit
-		
-		// CHEAT CODE: Dodavanje energije za testiranje
 		case "+":
 			world.AddEnergy(100)
 			return m, nil
-
 		case "f1", "f2", "f3", "f4", "f5", "tab", "shift+tab":
 			switch msg.String() {
 			case "f1": m.ActiveTab = 0
@@ -119,7 +115,6 @@ func (m MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil 
 		}
 
-		// Navigacija kroz agente (CTRL + Strelice)
 		if m.ActiveTab == 1 {
 			switch msg.String() {
 			case "ctrl+up", "ctrl+k":
@@ -164,7 +159,6 @@ func (m MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.WorldState = world.GetState()
 		m.ActivityLogs, m.DebugLogs = monitor.GetRecentLogs()
 		if m.ActiveTab == 1 { m.loadChat() }
-		// Refresh lista svakih 5 sekundi
 		if time.Now().Second()%5 == 0 {
 			if m.ActiveTab == 0 || m.ActiveTab == 1 { m.refreshAgentsList() }
 			if m.ActiveTab == 4 { m.refreshPersonnelList() }
@@ -251,8 +245,6 @@ func (m *MainModel) refreshAgentsList() {
 	var agentIDs []string
 	entries, _ := os.ReadDir("00_SUSTAV/AGENTI")
 	for _, e := range entries { if e.IsDir() { agentIDs = append(agentIDs, e.Name()) } }
-	
-	// Sortiranje po važnosti
 	sort.Slice(agentIDs, func(i, j int) bool {
 		if agentIDs[i] == "COO" { return true }
 		if agentIDs[j] == "COO" { return false }
@@ -271,7 +263,6 @@ func (m *MainModel) loadChat() {
 	content, _ := os.ReadFile(path)
 	strContent := string(content)
 	
-	// Ako je sadržaj prevelik, uzmi zadnjih 10000 znakova da ubrzaš TUI
 	if len(strContent) > 10000 {
 		strContent = strContent[len(strContent)-10000:]
 		strContent = "[...STARIJE PORUKE SKRIVENE...]\n" + strContent
@@ -279,7 +270,10 @@ func (m *MainModel) loadChat() {
 
 	if strContent != m.ChatHistory {
 		m.ChatHistory = strContent
-		m.ChatViewport.SetContent(strings.ReplaceAll(strContent, "---", strings.Repeat("─", 20)))
+		// FIX: Koristimo Lipgloss za word-wrapping prije postavljanja u viewport
+		wrappedContent := lipgloss.NewStyle().Width(m.ChatViewport.Width - 4).Render(strContent)
+		wrappedContent = strings.ReplaceAll(wrappedContent, "---", strings.Repeat("─", m.ChatViewport.Width-4))
+		m.ChatViewport.SetContent(wrappedContent)
 		m.ChatViewport.GotoBottom()
 	}
 }
@@ -293,19 +287,37 @@ func (m *MainModel) sendMessage(msg string) {
 	monitor.AddActivityLog(fmt.Sprintf("DIREKTOR -> %s: %s", agentID, msg))
 }
 
+// FIX: Stroži filter za izvješća
 func (m *MainModel) refreshReportList() {
 	var files []string
-	keywords := []string{"IZVJESTAJ", "PLAN", "ANALIZA", "STRATEGIJA", "PROCEDURE"}
-	filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() { return nil }
-		upperPath := strings.ToUpper(d.Name())
-		for _, kw := range keywords {
-			if strings.Contains(upperPath, kw) {
-				files = append(files, path); break
+	
+	// Gdje tražimo izvješća
+	targetDirs := []string{
+		"01_UPRAVA/STRATEGIJA",
+		"01_UPRAVA/ODLUKE",
+		"00_SUSTAV/LOGOVI", // Za dnevnik rada
+		"99_ZNANJE",
+	}
+
+	for _, dir := range targetDirs {
+		filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() { return nil }
+			if strings.HasSuffix(d.Name(), ".md") || strings.HasSuffix(d.Name(), ".txt") {
+				files = append(files, path)
 			}
+			return nil
+		})
+	}
+	
+	// Traži i eksplicitne "IZVJESTAJ" fajlove bilo gdje
+	filepath.WalkDir("04_TEHNIKA", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() { return nil }
+		if strings.Contains(strings.ToUpper(d.Name()), "IZVJESTAJ") {
+			files = append(files, path)
 		}
 		return nil
 	})
+
 	m.ReportList = files
 	sort.Strings(m.ReportList)
 	if m.SelectedReport >= len(m.ReportList) { m.SelectedReport = 0 }
@@ -315,7 +327,9 @@ func (m *MainModel) loadReportContent() {
 	if len(m.ReportList) == 0 { return }
 	content, _ := os.ReadFile(m.ReportList[m.SelectedReport])
 	m.ReportContent = string(content)
-	m.ReportViewport.SetContent(m.ReportContent)
+	// I ovdje dodajemo wrapping za čitljivost
+	wrapped := lipgloss.NewStyle().Width(m.ReportViewport.Width - 4).Render(m.ReportContent)
+	m.ReportViewport.SetContent(wrapped)
 }
 
 func (m *MainModel) refreshArchiveList() {
@@ -379,7 +393,7 @@ func (m MainModel) View() string {
 func renderHeader(m MainModel) string {
 	phase := fmt.Sprintf("⚙️ FAZA: %s", m.WorldState.Phase)
 	energy := fmt.Sprintf("⚡ %d/%d AP", m.WorldState.Energy.CurrentAP, m.WorldState.Energy.MaxAP)
-	status := StatusBarStyle.Width(m.Width-2).Render(lipgloss.JoinHorizontal(lipgloss.Center, TitleStyle.Render(" V.A.L.T.E.R. v4.5.7 "), " ", lipgloss.NewStyle().Foreground(ColorCRTAmber).Render(energy), " ", lipgloss.NewStyle().Foreground(ColorCRTGreen).Render(phase)))
+	status := StatusBarStyle.Width(m.Width-2).Render(lipgloss.JoinHorizontal(lipgloss.Center, TitleStyle.Render(" V.A.L.T.E.R. v4.5.9 "), " ", lipgloss.NewStyle().Foreground(ColorCRTAmber).Render(energy), " ", lipgloss.NewStyle().Foreground(ColorCRTGreen).Render(phase)))
 	tabs := []string{"[F1:Nadzor]", "[F2:Komunikacija]", "[F3:Izvješća]", "[F4:Arhiva]", "[F5:Zaposleni]"}
 	var renderedTabs []string
 	for i, t := range tabs {
@@ -393,17 +407,14 @@ func renderHeader(m MainModel) string {
 func renderOverwatch(m MainModel) string {
 	var agentBoxes []string
 	
-	// Iteriramo kroz RoleIDs (npr. "COO", "DEV_BACKEND")
 	for _, roleID := range m.AgentsList {
 		var agentRuntime *world.AgentRuntime
-		var agentName = roleID // Default name is RoleID if Dosje missing
+		var agentName = roleID 
 
-		// 1. Pokušaj naći u WorldState (Live status)
 		if a, ok := m.WorldState.Agents[roleID]; ok {
 			agentRuntime = a
-			agentName = a.Name // "Drug Branimir"
+			agentName = a.Name 
 		} else {
-			// 2. Ako nije živ, pročitaj Dosje za ime
 			dosjePath := filepath.Join("00_SUSTAV", "AGENTI", roleID, "DOSJE.yaml")
 			if data, err := os.ReadFile(dosjePath); err == nil {
 				var dosje DosjeData
@@ -411,7 +422,6 @@ func renderOverwatch(m MainModel) string {
 					agentName = dosje.Identitet.Ime
 				}
 			}
-			// Placeholder runtime za prikaz
 			agentRuntime = &world.AgentRuntime{
 				Name: agentName,
 				Role: roleID,

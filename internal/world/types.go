@@ -12,7 +12,7 @@ const (
 	CostRead       = 0
 	CostWrite      = 0
 	CostToolUse    = 0
-	CostSelfImprov = 0 // Vraćeno: Učenje je sada besplatno (pokriveno kroz APICall)
+	CostSelfImprov = 0 
 )
 
 // Operativne Faze Sustava
@@ -22,7 +22,14 @@ const (
 	PhaseReview    = "REVIZIJA"   // QA
 )
 
-// --- PROJECT MANAGEMENT STRUKTURE (NOVO v4.5.7) ---
+// Energetske Zone
+const (
+	EnergySafeLevel = 200 // Iznad ovoga je sve OK
+	EnergySoftLimit = 100 // Ispod ovoga agenti završavaju posao i ne počinju novi
+	EnergyCritical  = 20  // Hard stop
+)
+
+// --- PROJECT MANAGEMENT STRUKTURE ---
 
 type TaskStatus string
 
@@ -45,15 +52,15 @@ type PMTask struct {
 	CreatedBy   string     `json:"created_by"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
-	Comments    []string   `json:"comments"` // Kratke bilješke o napretku
+	Comments    []string   `json:"comments"` 
 }
 
 type PMProject struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
-	Status      string    `json:"status"` // ACTIVE, ON_HOLD, COMPLETED
-	Owner       string    `json:"owner"`  // Usually COO or PM
+	Status      string    `json:"status"` 
+	Owner       string    `json:"owner"`  
 	CreatedAt   time.Time `json:"created_at"`
 }
 
@@ -91,9 +98,10 @@ type WorldState struct {
 }
 
 type AgentRuntime struct {
-	Name        string    `json:"name"`
-	Role        string    `json:"role"`
-	Status      string    `json:"status"`
-	CurrentGoal string    `json:"current_goal"`
-	LastAction  time.Time `json:"last_action"`
+	Name              string    `json:"name"`
+	Role              string    `json:"role"`
+	Status            string    `json:"status"`
+	CurrentGoal       string    `json:"current_goal"`
+	LastAction        time.Time `json:"last_action"`      // Kad je zadnji put nešto napravio
+	LastProcessedTime time.Time `json:"last_processed_at"` // NOVO: Kad je zadnji put procesirao okolinu
 }

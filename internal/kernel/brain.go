@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Eris-Margeta/sustav-valter/internal/config"
-	"github.com/Eris-Margeta/sustav-valter/internal/genesis"
+	"github.com/Eris-Margeta/sustav-valter/internal/genesis" // DODANO
 	"github.com/Eris-Margeta/sustav-valter/internal/providers"
 	"github.com/Eris-Margeta/sustav-valter/internal/style"
 	"github.com/Eris-Margeta/sustav-valter/internal/tools"
@@ -25,7 +25,7 @@ type Brain struct {
 // BrainState služi za pamćenje dokle smo došli (Checkpoint)
 type BrainState struct {
 	ActiveRequest string    `json:"active_request"` // Originalni upit korisnika
-	History       string    `json:"history"`        // Akumulirani prompt (misli + rezultati alata)
+	History       string    `json:"history"`        // Akumulirani prompt
 	Iteration     int       `json:"iteration"`      // Trenutni korak
 	AgentID       string    `json:"agent_id"`       // Tko razmišlja?
 	LastUpdate    time.Time `json:"last_update"`
@@ -36,9 +36,7 @@ const BrainStateFile = "00_SUSTAV/CACHE/brain_state.json"
 // InitializeBrain uspostavlja neuralnu vezu
 func InitializeBrain() (*Brain, error) {
 	cfg, err := config.LoadConfig()
-	if err != nil {
-		return nil, err
-	}
+	if err != nil { return nil, err }
 
 	limiter := NewRateLimiter(cfg.AI.RPM)
 	limiter.SafetyBuffer = 1 * time.Second
@@ -47,27 +45,17 @@ func InitializeBrain() (*Brain, error) {
 
 	switch cfg.AI.Provider {
 	case "gemini":
-		if cfg.AI.Keys.Gemini == "" {
-			return nil, fmt.Errorf("GEMINI_API_KEY nije postavljen")
-		}
+		if cfg.AI.Keys.Gemini == "" { return nil, fmt.Errorf("GEMINI_API_KEY nije postavljen") }
 		provider, err = providers.NewGeminiProvider(cfg.AI.Keys.Gemini, cfg.AI.Model)
-		if err != nil {
-			return nil, fmt.Errorf("Greška pri inicijalizaciji Gemini providera: %w", err)
-		}
 	case "openrouter":
-		if cfg.AI.Keys.OpenRouter == "" {
-			return nil, fmt.Errorf("OPENROUTER_API_KEY nije postavljen")
-		}
+		if cfg.AI.Keys.OpenRouter == "" { return nil, fmt.Errorf("OPENROUTER_API_KEY nije postavljen") }
 		provider = providers.NewOpenRouterProvider(cfg.AI.Keys.OpenRouter, cfg.AI.Model)
 	default:
 		return nil, fmt.Errorf("Nepoznat provider: %s", cfg.AI.Provider)
 	}
 
-	if err != nil {
-		return nil, fmt.Errorf("Greška pri spajanju na AI: %w", err)
-	}
+	if err != nil { return nil, fmt.Errorf("Greška pri spajanju na AI: %w", err) }
 
-	// Inicijalizacija PM sustava (ako već nije)
 	world.InitPM()
 
 	return &Brain{
@@ -79,22 +67,18 @@ func InitializeBrain() (*Brain, error) {
 
 // Think implementira ReAct petlju (Reasoning + Acting)
 func (b *Brain) Think(agentID string, systemPrompt string, userPrompt string, contextData string) (string, error) {
-	// NAPOMENA: Naplata energije (1 AP) je sada u Provideru (gemini.go).
-	// Ovdje ne skidamo energiju da izbjegnemo duplo naplaćivanje.
-
 	state, err := b.loadState()
 	var currentPrompt string
 	var startIteration int
 
-	// Učitavamo PM Board da agent vidi stanje projekata
 	pmBoardSummary, _ := world.GetBoardSummary()
 
+	// Checkpoint logic
 	if err == nil && state.ActiveRequest == userPrompt && state.AgentID == agentID && time.Since(state.LastUpdate) < 30*time.Minute {
-		style.SystemLog("MEMORY", fmt.Sprintf("Nastavljam prethodni proces agenta %s (Korak %d)", agentID, state.Iteration))
+		style.SystemLog("MEMORY", fmt.Sprintf("Nastavljam proces agenta %s (Korak %d)", agentID, state.Iteration))
 		currentPrompt = state.History
 		startIteration = state.Iteration
 	} else {
-		// Ubacujemo PM Board u kontekst
 		currentPrompt = fmt.Sprintf(`
 %s
 
@@ -124,11 +108,8 @@ UPIT KORISNIKA: %s
 		style.SystemLog("THINK", fmt.Sprintf("[%s] Ciklus obrade %d/%d...", agentID, iteration, maxIterations))
 		b.saveState(agentID, userPrompt, currentPrompt, iteration)
 
-		// Ovdje se događa HTTP request -> Provider skida 1 AP
 		response, err := b.Provider.GenerateContent(currentPrompt, nil)
-		if err != nil {
-			return "", fmt.Errorf("greška u kognitivnoj matrici: %v", err)
-		}
+		if err != nil { return "", fmt.Errorf("greška u kognitivnoj matrici: %v", err) }
 
 		hasFunctionCall := false
 		var toolOutputs strings.Builder
@@ -139,7 +120,6 @@ UPIT KORISNIKA: %s
 				fc := part.FunctionCall
 				style.SystemLog("ACTION", fmt.Sprintf("[%s] Nalog: %s", agentID, fc.Name))
 
-				// Specifični alati i dalje imaju dodatnu cijenu
 				actionType := "ACTION"
 				if fc.Name == "google_search" { actionType = "SEARCH" }
 				if fc.Name == "hire_agent" { actionType = "HIRE" }
@@ -168,7 +148,6 @@ UPIT KORISNIKA: %s
 
 		currentPrompt += toolOutputs.String()
 		
-		// Osvježavamo PM Board u promptu nakon alata (možda je promijenjen)
 		newBoardSummary, _ := world.GetBoardSummary()
 		if newBoardSummary != pmBoardSummary {
 			currentPrompt += fmt.Sprintf("\n[AŽURIRANJE SUSTAVA: Stanje PM ploče se promijenilo]\n%s\n", newBoardSummary)
@@ -180,7 +159,6 @@ UPIT KORISNIKA: %s
 	}
 }
 
-// Helperi za State Management
 func (b *Brain) saveState(agentID, request, history string, iter int) {
 	state := BrainState{
 		ActiveRequest: request, History: history, Iteration: iter, AgentID: agentID, LastUpdate: time.Now(),
@@ -201,13 +179,7 @@ func (b *Brain) clearState() {
 	_ = os.Remove(BrainStateFile)
 }
 
-// executeTool prebacuje poziv na tool registry
-// Napomena: Proširit ćemo ovo u Fazi 2 s novim PM alatima
 func (b *Brain) executeTool(fc *providers.FunctionCall, agentID string) (string, error) {
-	// Prvo provjeri standardne alate u tools/tools.go
-	// Zatim nove PM alate u tools/pm_tools.go (koji ćemo kreirati)
-	
-	// Za sada koristimo postojeći switch, u idućem koraku ćemo ga refaktorirati da podrži PM alate
 	switch fc.Name {
 	case "write_file":
 		path, _ := fc.Args["path"].(string)
@@ -243,6 +215,7 @@ func (b *Brain) executeTool(fc *providers.FunctionCall, agentID string) (string,
 
 	case "hire_agent":
 		roleID, _ := fc.Args["role_id"].(string)
+		// OVDJE JE BIO PROBLEM - SADA JE GENESIS IMPORTAN
 		if err := genesis.HireAgent(roleID); err != nil {
 			return fmt.Sprintf("GREŠKA: %v", err), nil
 		}
@@ -264,8 +237,8 @@ func (b *Brain) executeTool(fc *providers.FunctionCall, agentID string) (string,
 		query, _ := fc.Args["query"].(string)
 		return tools.PerformGoogleSearch(query, b.Config.AI.Keys.GoogleSearchKey, b.Config.AI.Keys.GoogleSearchCX)
 	
-	// --- NOVI PM ALATI (Placeholder - implementacija u Fazi 2) ---
-	case "pm_create_project", "pm_create_task", "pm_update_status":
+	// FIX: PM alati su tu
+	case "pm_read_board", "pm_create_project", "pm_create_task", "pm_update_status":
 		return tools.ExecutePMTool(fc.Name, fc.Args, agentID) 
 
 	default:

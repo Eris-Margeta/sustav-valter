@@ -67,7 +67,6 @@ func main() {
 	case "test-stari":
 		diagnostics.RunSelfCheck()
 
-	// NOVO: Komanda za kreiranje testnog okruženja
 	case "test":
 		runTestSetup()
 
@@ -85,7 +84,6 @@ func runGenesis(name string) {
 	}
 }
 
-// NOVO: Funkcija koja poziva logiku za testno okruženje
 func runTestSetup() {
 	if err := genesis.InitializeTestEnvironment(); err != nil {
 		style.Typewriter(style.ValterRed, fmt.Sprintf(">> KRITIČNA GREŠKA PRI TESTIRANJU: %v", err))
@@ -105,7 +103,7 @@ func runDaemon() {
 }
 
 func runStatus() {
-	style.Header("STATUS SUSTAVA (V4.5.4)")
+	style.Header("STATUS SUSTAVA (V4.5.9)") // HEARTBEAT UPDATE
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -162,7 +160,6 @@ func runMeeting() {
 		}
 
 		contextData, _, _, _ := tools.RunDctxAndGetContext(".")
-
 		systemPrompt := "TI SI BRANIMIR. TVOJA ZADAĆA JE IZVRŠAVATI NAREDBE DIREKTORA. BUDI KRATAK I PRECIZAN."
 
 		answer, err := brain.Think("COO", systemPrompt, userInput, contextData)
@@ -221,7 +218,7 @@ ODGOVOR (%s):
 }
 
 func printWelcome() {
-	style.Header("SUSTAV V.A.L.T.E.R. v4.5.4")
+	style.Header("SUSTAV V.A.L.T.E.R. v4.5.9") // HEARTBEAT UPDATE
 	style.Typewriter(style.ValterCyan, "Living Engine Architecture (Organic Collective)")
 	fmt.Println()
 	fmt.Println("  valter pokreni [ime tvrtke] -> Inicijalizacija sustava (interaktivno)")

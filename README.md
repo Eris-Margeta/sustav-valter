@@ -1,4 +1,4 @@
-# SUSTAV V.A.L.T.E.R. v4.0
+# SUSTAV V.A.L.T.E.R. v4.0 [DEPRECATED]
 
 **(Višenamjenski Automatizirani Logističko-Tehnološki Elektronički Rukovoditelj)**
 
